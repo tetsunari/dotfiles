@@ -78,6 +78,22 @@ herdr agent read reviewer --source recent-unwrapped --lines 200
   （`~/.local/bin/herdr`）経由で WSL 側 CLI を叩く
 - レビュー終了後、**自分が作ったペインのみ**を閉じる
 
+### Step 2.5: 運用の観点（デプロイの手順書があるリポジトリだけ）
+
+差分がインフラ・CI・マイグレーション・環境変数に触れるときに行う。`codex review --base` はプロンプトを渡せないため、`codex exec` で別に聞く。
+
+`<base>` は Step 1 と同じブランチ。`outside-diff-review` を回していれば、その結果のファイルもプロンプトで読ませる。
+
+```bash
+git fetch origin <base> || { echo "fetch が失敗した"; exit 1; }
+rm -f /tmp/codex-ops.md   # 前回の結果を今回のものと取り違えない
+codex exec -s read-only -o /tmp/codex-ops.md \
+  "git diff origin/<base>...HEAD を実行して差分を読み、<手順書のパス> と突き合わせて、マージしたあとの apply・反映・再試行・夜間の停止で何が起きるかを挙げて。<outside-diff-review の結果のファイル> があれば、ほかのブランチとのぶつかりもその前提に入れる。戻せない変更、手順書に無い手順、2回目の実行で壊れるものを優先する。根拠は ファイル:行 で。" \
+  < /dev/null > /tmp/codex-ops.log 2>&1 || { echo "codex が失敗した"; tail -20 /tmp/codex-ops.log; exit 1; }
+```
+
+結果は Step 3 のトリアージにまとめる。
+
 ### Step 3: 指摘のトリアージ
 
 **Codex の指摘をそのままユーザーに流さない。** 以下の形式で整理する。
