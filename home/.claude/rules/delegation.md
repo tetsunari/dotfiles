@@ -30,7 +30,7 @@ alwaysApply: true
 | 作業 | 使うもの |
 |------|---------|
 | 実装・修正 | 自分で行う（引き継ぎで文脈が抜けるため） |
-| コードレビュー | `/ponytail-review` → `/code-review`、別モデルの視点は `codex-pr-review` |
+| コードレビュー | `/ponytail-review` → `outside-diff-review` → `/code-review`、別モデルの視点は `codex-pr-review` |
 | セキュリティ審査 | `security-review` スキル |
 | バグ・エラー調査 | `diagnosing-bugs` スキル |
 | ドキュメント作成・編集 | `document-writing` スキル |
@@ -49,7 +49,7 @@ alwaysApply: true
 
 ## コードレビュー
 
-コードを変更したら、PR 作成前・コミット前に `/ponytail-review` → `/code-review` の順で回す（`ponytail-review-gate.sh` が順序を強制する）。
+コードを変更したら、PR 作成前・コミット前に `/ponytail-review` → `outside-diff-review` → `/code-review` の順で回す（`ponytail-review-gate.sh` が `/ponytail-review` を先に回すことを強制する）。`outside-diff-review` は、ほかのブランチとのぶつかり・差分の外に古いまま残る名前・マージの設定を調べ、結果のファイルのパスを `/code-review` の依頼文に書いて読ませる。リモートの無いリポジトリでは飛ばす。
 
 `/code-review` は正当性が中心なので（effort が高い段では内部でレビュー用サブエージェントを複数起動する）、次の観点は自分で足して見る：
 
