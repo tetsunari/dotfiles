@@ -56,6 +56,8 @@ run explainer              "この PR の速習資料を作って"
 run codex-plan-review      "実装計画の穴を探して"
 run codex-pr-review        "差分をレビューして"
 run codex-pr-review        "codex reviewを回して"
+run proposal-deck          "大手メーカー向けの提案資料を作って"
+run proposal-deck          "キックオフ資料をPPTでまとめて"
 
 echo "== 英単語の直後が日本語でも境界が成立すること（\\b 罠の回帰） =="
 run tdd                    "TDDで進めたい"
