@@ -101,3 +101,5 @@ fi
 # mise dot
 export EDITOR=nvim
 export VISUAL=nvim
+# EDITOR/VISUAL に vi が含まれると zsh は vi モードで始まり Ctrl+P/N 等が効かなくなるため emacs に固定する
+bindkey -e
