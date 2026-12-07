@@ -1,7 +1,7 @@
 {
   "colorScheme": "tokyo night",
   "editor": "vim",
-  "model": "Gemini 4 Hydrogen (Medium)",
+  "model": "Gemini 4 Neon (Medium)",
   "permissions": {
     "allow": [
       "read_url(*)",

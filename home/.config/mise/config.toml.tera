@@ -27,6 +27,7 @@ bun = "latest"
 helm = "latest"
 kustomize = "latest"
 uv = "latest"
+java = "latest"
 
 # npm
 "npm:@usebruno/cli" = { version = "latest", minimum_release_age = "7d" }
