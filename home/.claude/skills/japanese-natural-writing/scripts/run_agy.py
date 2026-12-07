@@ -13,8 +13,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-MODEL = "gemini-3.8-flash-high"
 SKILL_DIR = Path(__file__).resolve().parent.parent
+# モデルは入れ替わりが速いので、ID はここに直書きせず model.txt の 1 か所で持つ。
+# 一覧から消えていたら別モデルへ自動で移らず止める（出来の差の原因を追えなくなるため）。
+MODEL_FILE = SKILL_DIR / "model.txt"
+MODEL = MODEL_FILE.read_text(encoding="utf-8").strip()
 ALLOWED_STEP_TYPES = {"user_input", "agent_response"}
 
 
@@ -29,10 +32,20 @@ def build_input(prompt: str, job: dict) -> str:
     return json.dumps({"event": "user", "message": message}, ensure_ascii=False) + "\n"
 
 
+def ensure_model_available(agy: str) -> None:
+    listed = subprocess.run([agy, "models"], text=True, capture_output=True, timeout=60)
+    ids = [line.split("\t")[0] for line in listed.stdout.splitlines() if "\t" in line]
+    if MODEL not in ids:
+        fail(f"{MODEL_FILE} のモデル {MODEL!r} が agy の一覧に無い。"
+             f"ユーザーに選び直してもらい model.txt を更新する。今ある Gemini: "
+             + ", ".join(i for i in ids if i.startswith("gemini")))
+
+
 def run_agy(stream_input: str) -> subprocess.CompletedProcess:
     agy = shutil.which("agy")
     if not agy:
         fail("agy が見つからない（WSL 側で実行しているか確認）")
+    ensure_model_available(agy)
     # 原稿以外のファイルを置かない一時ディレクトリで実行する
     with tempfile.TemporaryDirectory() as isolated:
         return subprocess.run(

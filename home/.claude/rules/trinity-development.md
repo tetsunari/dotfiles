@@ -100,7 +100,7 @@ alwaysApply: true
    - 通常はデフォルトモード（都度確認）。探索・調査のみなら `--mode plan`（読み取り専用）を明示
    - `--dangerously-skip-permissions` は常時禁止（Least Agency原則違反）
    - 信頼度の低い操作・未知のプロジェクトでは `--sandbox` を明示指定
-   - モデルは軽量検索=Flash（デフォルト）、複雑な設計判断=`--model "Gemini 3.1 Pro (High)"`を都度指定
+   - モデルは軽量検索=agy の既定モデル（`~/.gemini/antigravity-cli/settings.json` の `model`）、複雑な設計判断=その時点の上位モデルを `--model` で都度指定（ID は `agy models` で確かめる。モデルは入れ替わりが速いため、ここに ID を書かない）
    - `trustedWorkspaces` はホーム全体ではなくプロジェクト単位に絞る（`~/.gemini/antigravity-cli/settings.json` で管理）
    - agy の設定は `~/.gemini/antigravity-cli/settings.json`。`~/.gemini/settings.json` は使わなくなった Gemini CLI のもので、agy の設定ではない（agy が他ツールの MCP 設定を取り込むときに読むだけ。2026-11-17 確認。Gemini CLI から agy へ移行済み）
 

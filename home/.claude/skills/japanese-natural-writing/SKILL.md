@@ -9,7 +9,7 @@ description: |
 
 # 日本語の自然化：Gemini編集 → Claude照合
 
-初回はGeminiに短い依頼で自由に書き直させる。その後、Claudeが原文と候補を比較し、意味やトーンが変わった箇所をGeminiに局所修正させる。生成前の細かな制約ではなく、生成後のレビューで内容を守る。生成担当はAntigravity CLI（`agy`）経由のGemini 3.8 Flash High、検証担当はClaudeとする。
+初回はGeminiに短い依頼で自由に書き直させる。その後、Claudeが原文と候補を比較し、意味やトーンが変わった箇所をGeminiに局所修正させる。生成前の細かな制約ではなく、生成後のレビューで内容を守る。生成担当はAntigravity CLI（`agy`）経由のGemini（その時点でコスパの良いモデル）、検証担当はClaudeとする。
 
 ## 0. 送信可否を確認する
 
@@ -48,7 +48,7 @@ Geminiへの初回依頼は「自然な日本語に自由に書き直してく�
 
 ## 2. Geminiへ編集を依頼する
 
-[実行契約](references/07-execution-contract.md)を読み、`scripts/run_agy.py editor` で呼び出す。モデルは `gemini-3.8-flash-high` と `--effort high` に固定されている。Medium、Gemini CLI、直接API、別モデル、Claude単独生成へ黙って代替しない。
+[実行契約](references/07-execution-contract.md)を読み、`scripts/run_agy.py editor` で呼び出す。モデルは `model.txt` の1行で指定し、`--effort high` で呼ぶ。`model.txt` のモデルが `agy models` の一覧から消えていたらスクリプトが止まるので、今ある一覧をユーザーに見せて選び直してもらい、`model.txt` を書き換える。Gemini CLI、直接API、別モデル、Claude単独生成へ黙って代替しない。
 
 jobは原則として`mode`と`blocks`だけにし、今回のユーザー指定がある場合にだけ追加する。レビュー基準、用途別の一般ルール、評価例、Claudeによる保持事項一覧は送らない。形は[examples/job.json](examples/job.json)を参照する。
 

@@ -2,9 +2,9 @@
 
 ## 利用環境の確認
 
-`agy` は WSL 側（brew の cask `antigravity-cli`。`/home/linuxbrew/.linuxbrew/bin/agy`）にのみ存在する。Windows 版 claude.exe（Git Bash）には無く、shim も無い。確認は `agy --version`・`agy models` で行い、`gemini-3.8-flash-high` が一覧にあることを確かめる（2026-09-24 に agy 1.2.9 で確認済み）。
+`agy` は WSL 側（brew の cask `antigravity-cli`。`/home/linuxbrew/.linuxbrew/bin/agy`）にのみ存在する。Windows 版 claude.exe（Git Bash）には無く、shim も無い。確認は `agy --version`・`agy models` で行う。`model.txt` のモデルが一覧にあることは、スクリプトが毎回確かめる。
 
-指定値は `--model gemini-3.8-flash-high --effort high`。モデルや引数が利用できない場合はその旨を報告し、別モデル・別経路へ黙って切り替えない。
+指定値は `--model <model.txt の ID> --effort high`。モデルは入れ替わりが速いので、ID は `model.txt` の1か所だけに書く。モデルや引数が利用できない場合はその旨を報告し、ユーザーが選び直すまで別モデル・別経路へ黙って切り替えない。
 
 ## 入力と実行
 
@@ -34,7 +34,7 @@
 ## 応答の検証（スクリプトが行うこと）
 
 - 終了コード・タイムアウト（150秒）
-- `init.model == gemini-3.8-flash-high`
+- `init.model` が `model.txt` の ID と一致
 - `result` イベントが1件で `status == "SUCCESS"`（大文字）
 - `result.response` を JSON として解析。ログ中の波括弧から推測しない
 - 全IDが入力と同じ順序で一意に揃い、textが文字列で、空でない原文に空の候補が無いこと
