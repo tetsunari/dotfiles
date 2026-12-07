@@ -1,8 +1,6 @@
 ---
 name: close-the-gap
 description: 曖昧な要件のまま複雑な機能を実装しようとしている時に使う。「指示と現実のギャップ」を実装前・実装中・実装後の3段階で埋める。隠れた制約の洗い出し・プロトタイピング・変更頻発箇所の事前計画・実装ノート・検証資料・理解度クイズを扱う。曖昧さの解消インタビューは grill-mi、一次情報での事実確認は evidence-based に委譲する（本スキルでは再実装しない）。
-context: fork
-background: false
 allowed-tools: Read, Grep, Glob
 ---
 

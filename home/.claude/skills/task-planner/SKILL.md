@@ -3,7 +3,7 @@ name: task-planner
 description: 新機能実装・リファクタリング・バグ修正・技術的負債解消など、実装計画を立てる時は必ずこのスキルを使う。曖昧な要望をファイル単位の具体的なToDoリストに分解。タスク間依存関係整理、既存コード調査、マークダウンチェックリスト形式で出力。
 context: fork
 background: false
-allowed-tools: Read, Glob, Bash
+allowed-tools: Read, Glob, Bash, Write
 ---
 
 # Task Planner: タスク細分化・実装計画策定
@@ -30,13 +30,17 @@ allowed-tools: Read, Glob, Bash
 
 ゴール・スコープ・制約・優先度（Must Have / Should Have / Nice to Have）を確認。MVPの定義をユーザーと合意する。
 
+grill-mi が書いた `.scratch/<機能名>/spec.md` があれば、それを要件として読む。spec.md で決まっていることは聞き直さない。
+
 ### Phase 2: 既存コード調査
 
 `references/templates.md` の調査コマンド集を参照。変更対象ファイル・依存関係・影響テストを特定する。
 
 ### Phase 3: タスク分解
 
-**粒度**: 1タスク = 1ファイル or 1機能単位。完了判定が明確であること。
+**粒度**: 1タスク = 1ファイル or 1機能単位。完了判定が明確であること。1タスクは1セッションで終わる大きさにする。
+
+**各タスクに書くもの**: 先に書くテスト（どの振る舞いを確かめるか）・実装する内容・完了の判定（実行するコマンドと期待する結果）。各タスクは前のタスクの成果に積み上げ、どこからも使われないコードを残さない。
 
 **サイズ基準**:
 - S: 30分以内 / M: 1-2時間 / L: 半日 / XL: 1日以上（要分割）
@@ -52,7 +56,9 @@ Mermaid形式でタスク依存関係を図示。クリティカルパスと並�
 
 ### Phase 5: 実装計画出力
 
-`references/templates.md` のフォーマットに従い、マークダウン形式で出力。
+`references/templates.md` のフォーマットに従い、マークダウン形式で出力。spec.md を読んだ場合は、同じフォルダの `.scratch/<機能名>/plan.md` に書く。
+
+plan.md の冒頭には、テンプレートの「進め方」の節をそのまま入れる。実装するセッションはこのスキルを読まず plan.md だけを読むため、手順を plan.md 側に持たせる。
 
 ## TaskCreate/TaskUpdate Integration
 

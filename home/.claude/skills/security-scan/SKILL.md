@@ -3,7 +3,6 @@ name: security-scan
 description: "ステージング環境にデプロイ済みのサーバーに対してランタイム検証を実行する。HTTPヘッダー・動的プローブ・認証テストに特化。手動呼び出し専用。デプロイ後の実際の挙動を動的にテスト（/full-scan は静的解析・/security-review はPR差分対象）。/security-scan [環境名]"
 disable-model-invocation: true
 allowed-tools: Bash
-bash-restrictions: "curl, jq のみ許可。echo, tee, cat の出力リダイレクトは禁止（機密データ漏洩防止）。ファイル書き込みは Write ツール経由に統一。"
 ---
 
 # security-scan
@@ -20,6 +19,11 @@ bash-restrictions: "curl, jq のみ許可。echo, tee, cat の出力リダイレ
 | 引数 | 必須 | 説明 |
 |------|------|------|
 | `環境名` | 任意 | 対象環境（例: `staging`）。省略時は設定ファイルの値を使用 |
+
+## 実行してよいコマンド
+
+- Bash で使うのは `curl` と `jq` だけ
+- `echo`・`tee`・`cat` の出力をファイルへリダイレクトしない（機密データ漏洩防止）。ファイルの書き込みは Write ツールで行う
 
 ## 前提条件
 

@@ -5,15 +5,17 @@ description: |
   CDKコードを編集する、デプロイエラーを調査する、コンストラクトを再構成する、
   スタック間参照を変更する時に即座に起動。
   Logical IDドリフト防止・cdk synth検証・overrideLogicalId管理を強制する。
-context: fork
-background: false
 allowed-tools: Bash, Read
-bash-restrictions: "cdk synth, cdk diff の読み取り専用コマンド。cdk deploy, cdk destroy は事前に必ず cdk diff で差分確認・ユーザー承認を経る。"
 ---
 
 # CDK Infrastructure Skill
 
 AWS CDK作業における品質ゲートと調査プロセスを強制するスキル。
+
+## 実行してよいコマンド
+
+- `cdk synth`・`cdk diff` などの読み取り専用コマンドだけを実行する
+- `cdk deploy`・`cdk destroy` は、`cdk diff` の結果をユーザーに提示し、承認を得てから実行する
 
 ## 必須チェック：Logical IDドリフト
 

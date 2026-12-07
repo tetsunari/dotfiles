@@ -63,8 +63,7 @@
     "agent-design-review": "off",
     "full-scan": "off",
     "db-architect": "off",
-    "coding": "off",
-    "ax": "off"
+    "coding": "off"
   },
   "hooks": {
     "PermissionRequest": [

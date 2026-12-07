@@ -13,6 +13,8 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent
 3. ユーザーの回答を待つ
 4. 回答をもとにフロンティアを再計算し、次ラウンドへ進む。同じラウンドで未回答の質問に依存する質問は、次以降のラウンドへ回す
 
+**計画がまだ無く、アイデアから仕様を作る場合は、1ラウンド1問にする。** 前の答えを踏まえて次の1問を選ぶ。推奨回答は同じく添える。まとめて出すと、まだ考えていない論点に一度に答えることになるため。
+
 質問フォーマット:
 ```
 ❓ **Q[番号]** - **<タイトル>**: <本文>
@@ -69,7 +71,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent
 
 **毎回 AskUserQuestion で確認する。** 自動判定しない。
 
-- **Markdown** — リポジトリ内 `.scratch/` 配下
+- **Markdown** — リポジトリ内 `.scratch/<機能名>/spec.md`。「合意した設計」と「未解決の懸念」を書く。task-planner が同じフォルダに plan.md を書くので、実装まで進める場合はこちらを勧める
 - **GitHub Issue** — `gh issue create`（未認証なら Markdown へ切り替え、その旨を伝える）
 
 `.scratch/` に書く場合、**`.gitignore` に `.scratch/` が含まれているか確認**し、
