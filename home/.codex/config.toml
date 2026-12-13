@@ -2,10 +2,10 @@
 # 書き込み、ここに無いキー（作業フォルダの一覧 [projects]、[hooks.state]、[mcp_servers] など）は端末に残す。
 # フォルダ名に社名・案件名が入るので、それらはここに書かない。通知の鳴らし方（notify）は OS ごとに違うので書かない
 
-model_reasoning_effort = "low"
+model_reasoning_effort = "medium"
 hide_agent_reasoning = true
 network_access = true
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 personality = "pragmatic"
 approvals_reviewer = "auto_review"
 web_search = "live"
