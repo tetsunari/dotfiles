@@ -116,11 +116,14 @@ sudo 権限を持つ一般ユーザーとして、Windows Terminal などのタ�
 | copy で置いたファイル（`~/.claude/rules`・`~/.claude/mods` など） | ホーム側をそのまま編集し、`~/dotfiles/home/` の下の同じパスへ `cp` で戻して `git add` | 不要 |
 | テンプレート（`.zshrc`・`alias.zsh`・`function.zsh`・mise の `config.toml`・lazygit の `config.yml`） | `~/dotfiles/home/` の下の `*.tera` | `mise dot apply` |
 | `settings.json`（Claude Code・agy） | `~/dotfiles/home/` の下の `settings.json` | `mise dot apply` |
+| Docker の `config.json` | `~/dotfiles/home/.docker/config.json`（揃えたいキーだけを書く） | `mise dot apply` |
 | 新しいファイル | `~/dotfiles/home/` の下の同じパスに置き、`git add` | `mise dot apply` |
 
 ホーム側のファイルは symlink ではなく copy で置く（Claude Code は mod のファイルが symlink だと読まないため）。ホーム側で編集したファイルは、`~/dotfiles/home/` へ `cp` で戻すまでリポジトリに入らない（`home` グループは `manifest = "git"` のため、`mise dot add` は戻さずにエラーで止まる）。その前に `mise dot apply` すると、編集した分がリポジトリの内容で上書きされて消える。
 
 テンプレートや `settings.json` は、ホームディレクトリ側で編集してもリポジトリには反映されない。`settings.json` はリポジトリにあるキーだけを書き込むので、PC だけの値はホーム側に残せる。
+
+`~/.docker/config.json` は `docker login` の認証情報が入るので、ホーム側のファイルを `home/` へ `cp` で戻さない。まだキーを書き込んでいない PC では `mise dot diff` が前後の行も表示するので、その出力を人に見せない。
 
 ### ほかの PC の変更を取り込む
 

@@ -14,6 +14,7 @@ exclude = [
   "**/*.tera",                     # テンプレート（下の [dotfiles] で描画して置く）
   ".claude/settings.json",         # 端末のファイルにキーだけ書き込む（下の [dotfiles]）
   ".gemini/antigravity-cli/settings.json",
+  ".docker/config.json",           # Docker が認証情報を書くので、キーだけ書き込む（下の [dotfiles]）
   ".config/nvim/lazy-lock.json",   # 以下は chezmoi でも置いていなかったもの
   ".codex/config.toml",
   ".codex/log/**",
@@ -60,9 +61,13 @@ exclude = [
 "~/.gemini/antigravity-cli/settings.json/shared" = { source = "home/.gemini/antigravity-cli/settings.json", merge = true, template = "tera", permissions = "0600" }
 # Codex が書き足す作業フォルダの一覧などは端末に残し、揃えたいキーだけ書き込む
 "~/.codex/config.toml/shared" = { source = "home/.codex/config.toml", merge = true }
+# Ctrl+P が1回で効くよう、デタッチキーを既定の ctrl-p,ctrl-q から、bash で使わない ctrl-^ 始まりに変える。
+# docker login の認証情報やコンテキストは端末に残す
+"~/.docker/config.json/shared" = { source = "home/.docker/config.json", merge = true, permissions = "0600" }
 # merge の permissions は新しく作るときだけ効くので、既にあるファイルもここで 600 にする
 "~/.claude/settings.json" = { permissions = "0600" }
 "~/.gemini/antigravity-cli/settings.json" = { permissions = "0600" }
+"~/.docker/config.json" = { permissions = "0600" }
 
 # 新しい PC の初期設定（mise bootstrap）。hook と [tasks.bootstrap] は毎回走るので、
 # 済んでいれば何もしない書き方にする
