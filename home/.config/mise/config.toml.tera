@@ -14,6 +14,7 @@ hadolint = "latest"
 kind = "latest"
 kubectl = "latest"
 node = "latest"
+cf = "latest"
 {% if os() == "macos" -%}
 "npm:@github/copilot" = { version = "latest", minimum_release_age = "7d" }
 
@@ -28,6 +29,7 @@ helm = "latest"
 kustomize = "latest"
 uv = "latest"
 java = "latest"
+rclone = "latest"
 
 # npm
 "npm:@usebruno/cli" = { version = "latest", minimum_release_age = "7d" }
