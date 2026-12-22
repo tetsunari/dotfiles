@@ -51,11 +51,12 @@ test "${HERDR_ENV:-}" = 1 && echo "条件1 OK" || echo "経路A 確定"
 ```bash
 codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \
   -o /tmp/codex-plan-review.txt \
-  "以下の実装計画をレビューし、欠落・矛盾・リスクを指摘してください。
+  "次の実装計画のファイルを読んでレビューし、欠落・矛盾・リスクを指摘してください。
    指摘ごとに深刻度（blocking / non-blocking）を付けてください。
-   $(cat <計画ファイル>)" < /dev/null > /tmp/codex-plan-review.log 2>&1
+   計画：<計画ファイルのパス>" < /dev/null > /tmp/codex-plan-review.log 2>&1
 ```
 
+- **計画の全文を依頼文に貼らない。** パスを渡して Codex に読ませる。貼ると、Step 5 で `resume` するたびに全文が会話に積み上がる（2026-12-21、12回目だけで 512,132 トークン使い、使用量の上限で止まった）
 - **`-s read-only` を必ず付ける**（書き込ませない）
 - **`< /dev/null` を必ず付ける。** 無いと `Reading additional input from stdin...` のまま無言で止まる
 - 標準出力は絞らずログへ丸ごと書く。`-o` のファイルが無ければログの末尾を読む
@@ -119,12 +120,14 @@ Codex の指摘を**そのままユーザーに流さない**。以下の形式�
 codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \
   -o /tmp/codex-plan-review-r2.txt \
   resume <SESSION_ID> \
-  "指摘を反映して計画を更新しました。残っている問題を指摘してください。
-   $(cat <計画ファイル>)" < /dev/null > /tmp/codex-plan-review-r2.log 2>&1
+  "指摘を反映して計画を更新しました。ファイルを読み直し、直した箇所に残る問題と、直しで新しく生まれた食い違いを指摘してください。
+   直したこと：<指摘ごとに、反映したか却下したかと、直した節>" < /dev/null > /tmp/codex-plan-review-r2.log 2>&1
 ```
 
 **`resume` は `-s` `-C` を受け付けない。** それらは `codex exec` 側（`resume` より前）に置く。
 `--last` は他の codex セッションが割り込むとズレるため、**session id を明示指定**する。
+
+**会話が大きくなったら、`resume` をやめて新しい会話にする。** 目安は、ログの末尾の `tokens used` が1回 10万を超えたとき。新しい会話の依頼文には、見てほしい節と、前提（決まったこと・ユーザーが却下した指摘。覆す指摘は不要）を書く
 
 ## 終了条件
 
