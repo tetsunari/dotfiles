@@ -35,7 +35,6 @@ rclone = "latest"
 "npm:@usebruno/cli" = { version = "latest", minimum_release_age = "7d" }
 "npm:cdk-nag" = { version = "latest", minimum_release_age = "7d" }
 "npm:agent-browser" = { version = "latest", minimum_release_age = "7d" }
-"npm:wrangler" = { version = "latest", minimum_release_age = "7d" }
 
 {% endif -%}
 [tasks.cdk-out-clear]

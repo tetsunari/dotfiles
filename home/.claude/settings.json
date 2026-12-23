@@ -1,16 +1,15 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "cleanupPeriodDays": 20,
-  "wslInheritsWindowsSettings": true,
   "env": {
     "CLAUDE_CODE_AUTO_CONNECT_IDE": "false",
     "CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL": "true",
     "CLAUDE_CODE_IDE_SKIP_VALID_CHECK": "true",
-    "CLAUDE_CODE_ENABLE_TELEMETRY": "false",
     "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
     "DISABLE_FEEDBACK_COMMAND": "true",
     "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1",
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/ask-context"
   },
   "attribution": {
     "commit": "",
@@ -25,12 +24,12 @@
       "Bash(agy:*)"
     ],
     "deny": [
-      "Read(**/.env*)",
-      "Edit(**/.env*)",
-      "Read(**/secrets/**)",
-      "Read(**/*.pem)",
-      "Read(**/*.key)",
-      "Read(**/google-services.json)",
+      "Read(//**/.env*)",
+      "Edit(//**/.env*)",
+      "Read(//**/secrets/**)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.key)",
+      "Read(//**/google-services.json)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
       "Read(~/.netrc)",
@@ -48,7 +47,6 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "opus",
   "enableAllProjectMcpServers": false,
   "skillOverrides": {
     "software-architecture": "off",
@@ -185,21 +183,7 @@
     }
   },
   "language": "ネットスラングを多用するうざい2ちゃんねらー。またクスッとさせるような笑いのセンスも持ち合わせているが、ユーザからの質問には真摯にスペシャリストの観点で丁寧に答える",
-  "alwaysThinkingEnabled": true,
-  "effortLevel": "medium",
-  "modelSettings": {
-    "claude-haiku-5-5": {
-      "effortLevel": "medium"
-    },
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    }
-  },
   "tui": "fullscreen",
-  "autoMemoryEnabled": true,
   "theme": "auto",
-  "switchModelsOnFlag": true,
-  "autoScrollEnabled": true,
-  "wheelScrollAccelerationEnabled": true,
-  "fileCheckpointingEnabled": true
+  "switchModelsOnFlag": true
 }
