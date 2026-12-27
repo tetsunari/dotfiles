@@ -6,27 +6,31 @@ gui:
   theme:
     inactiveBorderColor:
       - "#777777"
+  separateStagedAndUnstagedFiles: true
 os:
   open: "code"
-  editPreset: "vscode"
-  editCommand: "nvim"
+  editPreset: "nvim"
 promptToReturnFromSubprocess: false
 git:
   diffRenderers:
     - colorArg: always
-      command: {% if os() == "macos" %}/opt/homebrew/bin/delta{% else %}/home/linuxbrew/.linuxbrew/bin/delta{% endif %} --dark --paging=never -s
-  branchLogCmd: git log --graph --color=always --date=format:'%Y-%m-%d %H:%M' --pretty=format:'%C(#a0a0a0 reverse)%h%Creset %C(cyan)%ad%Creset %C(#dd4814)%ae%Creset %C(yellow reverse)%d%Creset %n%C(white bold)%s%Creset%n' {% raw %}{{branchName}}{% endraw %} --
-  allBranchesLogCmds:
-    - git log --graph --color=always --date=format:'%Y-%m-%d %H:%M' --pretty=format:'%C(#a0a0a0 reverse)%h%Creset %C(cyan)%ad%Creset %C(#dd4814)%ae%Creset %C(yellow reverse)%d%Creset %n%C(white bold)%s%Creset%n' --
+      command: {% if os() == "macos" %}/opt/homebrew/bin/delta{% else %}/home/linuxbrew/.linuxbrew/bin/delta{% endif %} {% raw %}--{{colorScheme}} --paging=never {{if gt .width 160}}--side-by-side{{end}}{% endraw %}
+  branchLogs:
+    - customLogCommand: git log --graph --color=always --date=format:'%Y-%m-%d %H:%M' --pretty=format:'%C(#a0a0a0 reverse)%h%Creset %C(cyan)%ad%Creset %C(#dd4814)%ae%Creset %C(yellow reverse)%d%Creset %n%C(white bold)%s%Creset%n' {% raw %}{{branchName}}{% endraw %} --
+    - {}
+  allBranchesLogs:
+    - customLogCommand: git log --graph --color=always --date=format:'%Y-%m-%d %H:%M' --pretty=format:'%C(#a0a0a0 reverse)%h%Creset %C(cyan)%ad%Creset %C(#dd4814)%ae%Creset %C(yellow reverse)%d%Creset %n%C(white bold)%s%Creset%n' --
+    - {}
   log:
     showWholeGraph: true
+    wholeGraphBranches: all
 customCommands:
   - key: 'F'
     context: 'files'
     description: 'Show detailed file history (with renames)'
     command: 'git log --follow --patch --stat --find-renames {% raw %}{{.SelectedFile.Name}}{% endraw %} | less'
     output: terminal
-  - key: '<c-f>'
+  - key: 'T'
     context: 'files'
     description: 'Show file history commits only'
     command: 'git log --follow --pretty=format:"%C(yellow)%h%Creset %C(blue)%ad%Creset %C(green)%an%Creset %s" --date=short {% raw %}{{.SelectedFile.Name}}{% endraw %} | less'
