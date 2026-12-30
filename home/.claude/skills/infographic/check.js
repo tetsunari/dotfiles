@@ -77,7 +77,7 @@
     const fs = parseFloat(getComputedStyle(t).fontSize);
     if (fs < MIN_FONT) out.push('小さい文字 ' + name(t) + ' ' + fs + 'px');
   }
-  // 7. 絵文字（フォントが無く豆腐になる）
+  // 7. 絵文字（WSL にはフォントが無く豆腐になる）
   if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}]/u.test(document.body.innerText)) out.push('絵文字あり');
 
   const uniq = [...new Set(out)];

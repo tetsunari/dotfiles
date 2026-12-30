@@ -182,7 +182,7 @@ export async function render({ html, outFile, mode = 'doc', shots, viewports = [
   try {
     await promisify(execFile)('agent-browser', ['--version']);
   } catch {
-    console.error('✗ agent-browser が見つからない。描画には agent-browser が要る（WSL と Mac で動作確認済み）。インストールは提案せず、ユーザーに伝えて止まる');
+    console.error('✗ agent-browser を起動できない。描画には agent-browser が要る（WSL と Mac で動作確認済み。Windows 版 claude からは未検証）。インストールは提案せず、ユーザーに伝えて止まる');
     process.exit(2);
   }
   const server = createServer((req, res) => {

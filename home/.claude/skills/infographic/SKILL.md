@@ -44,12 +44,12 @@ description: |
 
 ## 環境の制約
 
-- 絵文字フォントが無い（豆腐になる）。キャラ・イラスト・アイコンはすべてインライン SVG で描く
-- 日本語フォントは IPAexGothic のみ。外部リソース（CDN・Web フォント・画像 URL）は使えない
+- 絵文字は使わない。Mac では表示されるが、WSL には絵文字フォントが無く豆腐になる。キャラ・イラスト・アイコンはすべてインライン SVG で描く
+- 日本語フォントは、WSL では IPAexGothic、Mac ではヒラギノになる。外部リソース（CDN・Web フォント・画像 URL）は使えない
 - 成果物は CSS と SVG を中に書いた1ファイルの HTML。`constraints.css` と埋めたテーマは成果物の `<style>` へ写す（`<link>` で参照しない）
 - 表示される文字は 18px 以上。下端に 24px 以上の余白を残す
 
-作業前に `fc-list | grep -i emoji` と `fc-list :lang=ja family` で、環境が変わっていないか確かめる。
+作業前に `fc-list | grep -i emoji` と `fc-list :lang=ja family` を実行し、上に書いた環境ごとの状態と変わっていないか確かめる。
 
 ## 手順
 

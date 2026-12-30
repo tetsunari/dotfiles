@@ -19,7 +19,6 @@ node <skill>/scripts/build-deck.mjs deck.md --shots
 - 描画は `~/.claude/skills/explainer/scripts/render.mjs`（一時 http サーバ + agent-browser + esm.sh）。ビルド時にネット接続が要る
 - 出力 `built/index.html` はオフラインで開ける。←/→/Space/クリックで送る。URL の `#s3` で 3 枚目から開く。印刷すると 1 枚 1 ページ
 - d2 の CLI・npm パッケージをインストールしない・提案しない
-- **描画は WSL と Mac で動作確認済み。** Windows 版 claude からは未検証（agent-browser が Git Bash の shim で、Node から直接起動できない可能性が高い）。Windows 側で頼まれたら、その旨を伝えて止まる
 
 置き場所は `<プロジェクト>/.claude/explainer/slides/<topic>/deck.md`（git 管理外。登録手順は explainer の「置き場所」）。
 

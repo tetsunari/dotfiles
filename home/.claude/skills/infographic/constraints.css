@@ -10,6 +10,6 @@
   --ig-gap: 16px;
   --ig-pad-min: 16px;
   --ig-text-min: 18px;
-  /* 環境に日本語フォントが IPAexGothic しか無いため */
+  /* WSL の日本語フォントは IPAexGothic しか無い。Mac には無く、sans-serif からヒラギノになる */
   --ig-font: "IPAexGothic", "IPAGothic", sans-serif;
 }
