@@ -2,7 +2,7 @@
 
 ## 利用環境の確認
 
-`agy` は WSL 側（brew の cask `antigravity-cli`。`/home/linuxbrew/.linuxbrew/bin/agy`）にのみ存在する。Windows 版 claude.exe（Git Bash）には無く、shim も無い。確認は `agy --version`・`agy models` で行う。`model.txt` のモデルが一覧にあることは、スクリプトが毎回確かめる。
+`agy` は brew の cask `antigravity-cli` で入り、WSL（`/home/linuxbrew/.linuxbrew/bin/agy`）と Mac（`/opt/homebrew/bin/agy`）にある。Windows 版 claude.exe（Git Bash）には無く、shim も無い。確認は `agy --version`・`agy models` で行う。`model.txt` のモデルが一覧にあることは、スクリプトが毎回確かめる。
 
 指定値は `--model <model.txt の ID> --effort high`。モデルは入れ替わりが速いので、ID は `model.txt` の1か所だけに書く。モデルや引数が利用できない場合はその旨を報告し、ユーザーが選び直すまで別モデル・別経路へ黙って切り替えない。
 
@@ -12,11 +12,11 @@
 
 呼出しは `scripts/run_agy.py` に一本化する。プロンプトと job を `{"instructions": "...", "job": {...}}` に符号化し、stream-json の NDJSON 1行として標準入力へ渡す。原文を CLI 引数やシェル文字列へ埋め込まない。
 
-1. job を WSL の `/tmp/jnw/job.json` に Write ツールで書く（Windows 側からは `\\wsl.localhost\Ubuntu\tmp\jnw\job.json`）。形は [examples/job.json](../examples/job.json) を参照
+1. job を `/tmp/jnw/job.json` に Write ツールで書く（Windows 側からは WSL の `\\wsl.localhost\Ubuntu\tmp\jnw\job.json`）。形は [examples/job.json](../examples/job.json) を参照
 2. 実行する
 
    ```bash
-   # WSL 側セッション
+   # WSL・Mac のセッション
    python3 ~/.claude/skills/japanese-natural-writing/scripts/run_agy.py editor /tmp/jnw/job.json /tmp/jnw/candidate.json
    # Windows 側セッション（Git Bash）
    MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- zsh -c 'python3 ~/.claude/skills/japanese-natural-writing/scripts/run_agy.py editor /tmp/jnw/job.json /tmp/jnw/candidate.json'

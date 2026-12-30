@@ -44,7 +44,7 @@ def ensure_model_available(agy: str) -> None:
 def run_agy(stream_input: str) -> subprocess.CompletedProcess:
     agy = shutil.which("agy")
     if not agy:
-        fail("agy が見つからない（WSL 側で実行しているか確認）")
+        fail("agy が見つからない（WSL か Mac で実行しているか、brew の antigravity-cli が入っているか確認）")
     ensure_model_available(agy)
     # 原稿以外のファイルを置かない一時ディレクトリで実行する
     with tempfile.TemporaryDirectory() as isolated:
