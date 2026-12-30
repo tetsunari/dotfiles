@@ -24,8 +24,6 @@ exclude = [
 
 # 本人だけが読み書きできる権限で置くもの（symlink には権限を付けられないので copy）
 [dotfile_groups.home.entries]
-"~/.claude/scripts/README.md" = { mode = "copy", permissions = "0600" }
-"~/.claude/scripts/SCHEDULING_GUIDE.md" = { mode = "copy", permissions = "0600" }
 "~/.claude/skills/aws-lambda-typescript/examples/api-gateway-generic.ts" = { mode = "copy", permissions = "0600" }
 "~/.claude/skills/aws-lambda-typescript/examples/error-handling-strategy.ts" = { mode = "copy", permissions = "0600" }
 "~/.claude/skills/aws-lambda-typescript/examples/layered-architecture.ts" = { mode = "copy", permissions = "0600" }
