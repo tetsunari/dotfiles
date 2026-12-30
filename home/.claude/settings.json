@@ -169,7 +169,10 @@
   },
   "enabledPlugins": {
     "example-skills@anthropic-agent-skills": false,
-    "typescript-lsp@claude-plugins-official": true
+    "typescript-lsp@claude-plugins-official": true,
+    "document-writing@synced": false,
+    "jaanese-tech-writing@synced": false,
+    "cognitive-rhythm-writing@synced": false
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
