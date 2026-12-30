@@ -172,8 +172,7 @@
   },
   "enabledPlugins": {
     "example-skills@anthropic-agent-skills": false,
-    "typescript-lsp@claude-plugins-official": true,
-    "context7@context7-marketplace": true
+    "typescript-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
