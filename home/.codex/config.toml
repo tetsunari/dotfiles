@@ -59,7 +59,7 @@ appearanceDarkCodeThemeId = "ayu"
 usePointerCursors = false
 localeOverride = "ja-JP"
 followUpQueueMode = "queue"
-conversationDetailMode = "STEPS_COMMANDS"
+conversationDetailMode = "STEPS_PROSE"
 
 [desktop.appearanceDarkChromeTheme]
 accent = "#e6b450"
