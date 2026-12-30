@@ -104,31 +104,13 @@ alwaysApply: true
    - `trustedWorkspaces` はホーム全体ではなくプロジェクト単位に絞る（`~/.gemini/antigravity-cli/settings.json` で管理）
    - agy の設定は `~/.gemini/antigravity-cli/settings.json`。`~/.gemini/settings.json` は使わなくなった Gemini CLI のもので、agy の設定ではない（agy が他ツールの MCP 設定を取り込むときに読むだけ。2026-11-17 確認。Gemini CLI から agy へ移行済み）
 
-9. **Codex 呼び出し時の規約**（実測: codex-cli 0.152.1）:
-   - 非対話実行は `codex exec`、コード差分のレビューは `codex review`
-   - **サンドボックスは必ず `-s read-only` を明示**する。書き込みが要る場面は現状想定しない
-   - 最終メッセージは `-o <FILE>` でファイルに回収する（標準出力にはログが混ざる）
-   - **`codex exec` / `codex review` には必ず `< /dev/null` を付ける。** stdin が tty でないと
-     `Reading additional input from stdin...` のまま無言で止まる（バックグラウンド実行でも同じ。3回踏んだ）。
-     git 管理外のディレクトリでは `--skip-git-repo-check` も付ける。標準出力は絞らずログへ丸ごと書く
-   - **`codex review --base` とプロンプト引数は同時に渡せない**（0.167.2 で実測。
-     `the argument '--base <BRANCH>' cannot be used with '[PROMPT]'` で止まる）。
-     観点を足したいときは `--base` を外すか、Claude 側のトリアージで扱う。`--uncommitted`・`--commit` は未確認
-   - **ラウンドの継続は `codex exec ... resume <SESSION_ID>`**。
-     `resume` サブコマンドは `-s` `-C` `--add-dir` を受け付けないため、
-     それらは `codex exec` 側（`resume` より前）に置く
-   - `--last` は他の codex セッションが割り込むとズレる。
-     初回実行の標準出力から `session id:` を採取し、**明示指定する**
-   - 実行時に `rmcp transport` / `websocket` の ERROR 行が出るが**非致命**
-     （HTTP へフォールバックして正常動作する）。ログを提示する際は除去してよい
+9. **Codex 呼び出し時の規約**:
+   - 計画のレビューは `codex-plan-review`、差分のレビューは `codex-pr-review` スキルで行う。コマンドの書式・結果の回収・ラウンドの継続は各スキルに書いてある
+   - スキルを使わず `codex exec` を直接叩くときも、**`-s read-only` と `< /dev/null` を必ず付ける**
+     （後者が無いと、バックグラウンド実行でも入力待ちのまま無言で止まる）
    - `--dangerously-bypass-approvals-and-sandbox` は常時禁止（Least Agency原則違反）
-   - **起動経路は既定でワンショットを使う。** Codex には2つの起動経路があるため、
-     以下の基準で選ぶ。迷ったら前者
-     - **既定**: `codex exec` / `codex review` を直接叩く（`codex-plan-review` /
-       `codex-pr-review` スキルがこの経路を包んでいる）。結果を一度受け取れば済む場合
-     - **例外**: Herdr のペインに常駐させて往復で詰めたい場合のみ、
-       `herdr agent start reviewer --kind codex` 経由（`herdr` スキルを参照）。
-       Herdr 管理下のペインで動いている（`HERDR_ENV=1`）ときにしか使えない
+   - **起動経路は既定でワンショットを使う**（`codex exec` / `codex review`）。Herdr のペインに常駐させるのは、
+     ユーザーが往復で詰めたいと明示し、かつ `HERDR_ENV=1` のときだけ
 
 ## 作業フロー
 

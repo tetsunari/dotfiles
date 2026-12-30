@@ -31,7 +31,7 @@ allowed-tools: Read, Bash, Grep, Glob
 | ブランチ全体（PR相当） | `codex review --base <base-branch>` |
 | 特定コミット | `codex review --commit <SHA>` |
 
-`--base` とプロンプト引数は同時に渡せない（エラーで止まる）。観点を足したいときは、
+`--base` とプロンプト引数は同時に渡せない（codex-cli 0.167.2 で実測。エラーで止まる。`--uncommitted`・`--commit` は未確認）。観点を足したいときは、
 範囲指定を外して `codex review "<観点>"` にするか、Step 3 のトリアージで扱う。
 
 ### Step 2: 実行と回収

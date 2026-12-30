@@ -124,7 +124,7 @@ codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \
    直したこと：<指摘ごとに、反映したか却下したかと、直した節>" < /dev/null > /tmp/codex-plan-review-r2.log 2>&1
 ```
 
-**`resume` は `-s` `-C` を受け付けない。** それらは `codex exec` 側（`resume` より前）に置く。
+**`resume` は `-s` `-C` `--add-dir` を受け付けない。** それらは `codex exec` 側（`resume` より前）に置く。
 `--last` は他の codex セッションが割り込むとズレるため、**session id を明示指定**する。
 
 **会話が大きくなったら、`resume` をやめて新しい会話にする。** 目安は、ログの末尾の `tokens used` が1回 10万を超えたとき。新しい会話の依頼文には、見てほしい節と、前提（決まったこと・ユーザーが却下した指摘。覆す指摘は不要）を書く
