@@ -54,7 +54,7 @@ seam は少ないほどよい。既存の seam を新設より優先し、新設
 境界の依存は、モックしやすい形にする。
 
 - 依存は引数で受け取る。関数の中で `new` しない
-- 外部の操作ごとに関数を分ける（`getUser`・`createOrder`）。汎用の `fetch(endpoint, options)` 1本にすると、モックの中に条件分岐が要る
+- 外部の操作ごとに関数を分ける（`fetchUser`・`createOrder`）。汎用の `fetch(endpoint, options)` 1本にすると、モックの中に条件分岐が要る
 
 依存の種類ごとにどこへ差し替え口を切るかは、`codebase-design` の `references/deepening.md` に従う。
 

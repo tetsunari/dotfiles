@@ -144,7 +144,7 @@ CLI 側の認証機構（vault / stdin 入力）を使う。手順は
 
 ### 調査目的では使わない（`rules/trinity-development.md`）
 
-外部 Web 情報の収集経路は context7 と agy の2つのみ。
+外部 Web 情報は `rules/trinity-development.md` が定める経路で集める。
 agent-browser は「ブラウザという対象を操作する」ためのツールであって、
 Web 検索の代替ではない。調べ物で起動しない。
 

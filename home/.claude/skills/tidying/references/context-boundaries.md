@@ -79,4 +79,4 @@ pub fn process(input: &str) -> Result<String, Error>
 - You don't know who uses your code or how
 - Semver exists because public API changes ARE behavioral changes to consumers
 - Internal structure is free; public surface is frozen
-- Use `internal`/`private` modules for maximum tidying freedo
+- Use `internal`/`private` modules for maximum tidying freedom

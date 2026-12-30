@@ -3,17 +3,17 @@
 When the readers find nothing at stake (nothing survived recall, near-total
 portability, no admissions, no events), line edits are the wrong tool: the
 draft is missing material, and the only person who has it is the author.
-The interview collects that material. It is the one moment this skill
-generates words, and the discipline below exists so those words stay the
-author's.
+The interview collects that material and hands it back in the author's own
+words. The author writes it into the draft; this skill never does.
 
 ## When to offer it
 
 Offer once, in the verdict, in one sentence: "The readers found nothing
-only you could have written. Want me to interview you for ten minutes and
-then re-run?" If the author declines, deliver the findings as usual and
-stop. Never start interviewing uninvited, and never frame the offer as
-the draft being bad; frame it as the draft being empty of them.
+only you could have written. Want me to interview you for ten minutes, so
+you have the material to add?" If the author declines, deliver the
+findings as usual and stop. Never start interviewing uninvited, and never
+frame the offer as the draft being bad; frame it as the draft being empty
+of them.
 
 ## How to ask
 
@@ -50,18 +50,17 @@ questions in a row come back thin. A thin answer gets ONE follow-up
 on. Do not squeeze; absent material is a finding too, and it is fine to
 end with "the piece may want to wait until this has happened to you."
 
-## How to write from the answers
+## How to hand back the answers
 
 - Capture the author's phrasing verbatim during the interview; their
   wording of an event is almost always better than your paraphrase of it.
-- Weave their answers into the draft where the hollow passages were, in
-  their words wherever the words work. Connective tissue may be yours;
-  events, numbers, names, positions, and doubts must be theirs.
+- List the answers, quoted, under the hollow passage each one belongs to.
+  Add no connecting prose and no revised copy; the draft stays untouched.
 - Never upgrade an answer. "It took a while" does not become "it took
   three weeks". "Some people disagreed" does not become a named skeptic.
-  If a detail matters and they were vague, ask again instead of writing.
-- Show the rewritten passages as tracked changes (see room.md), tell the
-  author these are their answers arranged, and ask them to read once for
-  anything that is not true in their voice.
-- Then re-run with fresh readers. The interview succeeded if the recall
-  test now returns their material, not your arrangement of it.
+  If a detail matters and they were vague, ask again instead of filling
+  it in.
+- Tell the author these are their own answers, sorted by passage, and that
+  putting them into the draft is theirs to do.
+- When they have revised and say "again", re-run with fresh readers. The
+  interview succeeded if the recall test now returns their material.
