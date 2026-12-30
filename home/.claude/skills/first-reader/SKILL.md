@@ -1,6 +1,6 @@
 ---
 name: first-reader
-description: 下書き・資料・記事が「最後まで読まれるか」「翌日何が残るか」を模擬読者で確かめる時に使う。「この下書きを読んで」「読まれるか確かめて」「first reader」「quick read して」「ベータリーダー」と言われた時に起動。書き直しはしない。Beta readers for any draft, run by simulating how a real reader experiences it, moment by moment. A skim gate, a no-lookahead timed read producing an attention transcript with quit points, a recall test of what a reader remembers the next day, and a trust ledger of the implied author. Use when the user asks for a beta read, beta readers, test readers, human review, reader review, to read something like a human, to be a first reader, whether a piece holds attention or will actually get read, for a quick read of whether a busy skimmer would even open a post, what readers will remember or take away tomorrow, where readers stop reading or bounce, or why a draft still feels off or hollow after anti-slop or humanizer edits. Final gate before publishing; reports where the reading broke; never rewrites.
+description: 下書き・資料・記事を模擬読者に読ませ、どこで読むのをやめ、翌日に何が残るかを確かめる時に使う。「この下書きを読んで」「最後まで読まれるか確かめて」「どこで離脱するか」「忙しい人が開くか」「読んでも心に残らない」「人間の読者の目で見て」「ベータリーダー」「first reader」「beta read」「reader review」「quick read」と言われた時に起動。書き直し・校正・事実確認・コードレビューには使わない。
 compatibility: Python 3 stdlib only, offline, no dependencies. feed.py runs a loopback http server on 127.0.0.1 during a read so reader subagents receive the draft one passage at a time; nothing leaves the machine and there is no external network access.
 ---
 
