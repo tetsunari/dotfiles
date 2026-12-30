@@ -37,6 +37,14 @@ rclone = "latest"
 "npm:cdk-nag" = { version = "latest", minimum_release_age = "7d" }
 
 {% endif -%}
+# ホーム側で直してリポジトリへ戻す前に apply で上書きしても、mise dot undo で戻せるよう履歴を残す
+# （履歴はこの PC の中だけ。track はグローバル設定にしか書けないので、mise.toml ではなくここに置く）。
+# exclude はリポジトリで管理していないもの
+[dotfiles]
+"~/.claude/rules" = { mode = "track" }
+"~/.claude/skills" = { mode = "track", exclude = ["/.trash", "/synced"] }
+"~/.claude/mods" = { mode = "track", exclude = ["/*/.claude-plugin/types"] }
+
 [tasks.cdk-out-clear]
 description = "cdk.outの不要ファイルを削除"
 run = 'npx cdk-agc'

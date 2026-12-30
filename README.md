@@ -121,6 +121,17 @@ sudo 権限を持つ一般ユーザーとして、Windows Terminal などのタ�
 
 ホーム側のファイルは symlink ではなく copy で置く（Claude Code は mod のファイルが symlink だと読まないため）。ホーム側で編集したファイルは、`~/dotfiles/home/` へ `cp` で戻すまでリポジトリに入らない（`home` グループは `manifest = "git"` のため、`mise dot add` は戻さずにエラーで止まる）。その前に `mise dot apply` すると、編集した分がリポジトリの内容で上書きされて消える。
 
+`~/.claude/rules`・`~/.claude/skills`・`~/.claude/mods` は、`mise dot apply` や `mise bootstrap` が上書きする直前の内容が、この PC の中の履歴（`~/.local/state/mise/history/repo.git`）に自動で保存される。上書きで編集を消してしまったら、直後に次のコマンドで戻す。対象は `home/.config/mise/config.toml.tera` の `[dotfiles]` に書く。
+
+```sh
+cd ~/dotfiles && mise dot undo
+```
+
+戻したファイルは、`~/dotfiles/home/` の下の同じパスへ `cp` で戻して `git add` する。戻さないと、次の `mise dot apply` でまた上書きされる。
+
+> [!WARNING]
+> 履歴にはファイルの中身がそのまま残る。鍵・トークンを書いたファイルを対象に加えない。`mise dot origin set` で外部のリポジトリへ同期しない。
+
 テンプレートや `settings.json` は、ホームディレクトリ側で編集してもリポジトリには反映されない。`settings.json` はリポジトリにあるキーだけを書き込むので、PC だけの値はホーム側に残せる。
 
 `~/.docker/config.json` は `docker login` の認証情報が入るので、ホーム側のファイルを `home/` へ `cp` で戻さない。まだキーを書き込んでいない PC では `mise dot diff` が前後の行も表示するので、その出力を人に見せない。
