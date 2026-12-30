@@ -182,7 +182,7 @@ export async function render({ html, outFile, mode = 'doc', shots, viewports = [
   try {
     await promisify(execFile)('agent-browser', ['--version']);
   } catch {
-    console.error('✗ agent-browser が見つからない。描画には agent-browser が要る（WSL 側でのみ動作確認済み）。インストールは提案せず、ユーザーに伝えて止まる');
+    console.error('✗ agent-browser が見つからない。描画には agent-browser が要る（WSL と Mac で動作確認済み）。インストールは提案せず、ユーザーに伝えて止まる');
     process.exit(2);
   }
   const server = createServer((req, res) => {
@@ -195,6 +195,8 @@ export async function render({ html, outFile, mode = 'doc', shots, viewports = [
   let figures = [];
   try {
     await ab(['set', 'viewport', String(viewports[0][0]), String(viewports[0][1])]);
+    // OS の外観がダークだと、縮小率の検査が測る .theme-light の図が非表示（幅 0）になるため、ライトに固定する
+    await ab(['set', 'media', 'light']);
     await ab(['open', url]);
     if (await ab(['wait', 'body[data-rendered="done"]', '--timeout', String(TIMEOUT_MS)], { allowFail: true }) === null) {
       problems.push(`描画が ${TIMEOUT_MS / 1000} 秒で終わらなかった → ネット接続（esm.sh）か、描画スクリプトの初期化失敗を疑う`);

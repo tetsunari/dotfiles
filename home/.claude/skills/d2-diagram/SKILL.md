@@ -13,7 +13,7 @@ D2 ファイルが図の本体で、絵はその描画にすぎない。
 - 描画：`~/.claude/skills/explainer/scripts/render.mjs`（一時 http サーバ + agent-browser + esm.sh の `@d2lang/d2`）。ビルド時にネット接続が要る
 - エンジン：dagre（既定）と ELK。**TALA は使えない**
 - d2 の CLI・npm パッケージをインストールしない・提案しない
-- **描画は WSL 側でのみ動作確認済み。** Windows 版 claude からは未検証（agent-browser が Git Bash の shim で、Node から直接起動できない可能性が高い）。Windows 側で頼まれたら、その旨を伝えて止まる
+- **描画は WSL と Mac で動作確認済み。** Windows 版 claude からは未検証（agent-browser が Git Bash の shim で、Node から直接起動できない可能性が高い）。Windows 側で頼まれたら、その旨を伝えて止まる
 
 ## スコープの罠（一番大事）
 
