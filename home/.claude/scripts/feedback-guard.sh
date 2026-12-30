@@ -66,21 +66,20 @@ done < <(find "$LESSONS_DIR" -name "*.md" -print0 | sort -z)
 
 [[ "$BEST_COUNT" -lt 0 ]] && exit 0
 
+REASON="[feedback-guard] ${BEST_HEADING}(指摘${BEST_COUNT}回目): ${BEST_RULE}"
+
+# allow を返すと許可の確認が飛ばされ、理由も Claude に届かないため、2回目までは判定を返さず警告だけを渡す
 if (( BEST_COUNT <= 2 )); then
-  DECISION="allow"
+  DECISION=""
 elif (( BEST_COUNT <= 4 )); then
   DECISION="ask"
 else
   DECISION="deny"
 fi
 
-REASON="[feedback-guard] ${BEST_HEADING}(指摘${BEST_COUNT}回目): ${BEST_RULE}"
-
 jq -n --arg decision "$DECISION" --arg reason "$REASON" '{
-  hookSpecificOutput: {
-    hookEventName: "PreToolUse",
-    permissionDecision: $decision,
-    permissionDecisionReason: $reason
-  }
+  hookSpecificOutput: ({hookEventName: "PreToolUse"} +
+    if $decision == "" then {additionalContext: $reason}
+    else {permissionDecision: $decision, permissionDecisionReason: $reason} end)
 }'
 exit 0

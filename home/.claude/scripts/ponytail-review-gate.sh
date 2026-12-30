@@ -15,7 +15,8 @@ case "$EVENT" in
   *) exit 0 ;;
 esac
 
-case "$TARGET" in
+# dotfiles では home/.claude/skills のスキルが home:<名前> で呼ばれるため、接頭辞を除いて比べる
+case "${TARGET#home:}" in
   code-review|codex-pr-review) ;;
   *) exit 0 ;;
 esac
@@ -23,7 +24,7 @@ esac
 TRANSCRIPT=$(echo "$INPUT" | jq -r '.transcript_path // ""')
 
 # [w] は hook 編集時に本パターン自体が transcript に載って誤判定するのを防ぐ
-if [[ -f "$TRANSCRIPT" ]] && command grep -qE '"skill":"ponytail-revie[w]"|<command-name>/ponytail-revie[w]</command-name>' "$TRANSCRIPT"; then
+if [[ -f "$TRANSCRIPT" ]] && command grep -qE '"skill":"(home:)?ponytail-revie[w]"|<command-name>/(home:)?ponytail-revie[w]</command-name>' "$TRANSCRIPT"; then
   exit 0
 fi
 

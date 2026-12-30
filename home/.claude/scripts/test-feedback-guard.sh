@@ -45,8 +45,10 @@ FAIL=0
 run_case() {
   local desc="$1" input="$2" expected="$3"
   local actual
-  actual=$(echo "$input" | FEEDBACK_LESSONS_DIR="$FIXTURE_DIR" "$GUARD" 2>/dev/null | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
-  [[ -z "$actual" ]] && actual="allow"
+  # allow は許可の確認を飛ばすため、判定を返さない warn・none と区別する
+  actual=$(echo "$input" | FEEDBACK_LESSONS_DIR="$FIXTURE_DIR" "$GUARD" 2>/dev/null | jq -r '.hookSpecificOutput
+    | .permissionDecision // (if (.additionalContext // "") | contains("テスト用ルール") then "warn" else empty end)' 2>/dev/null)
+  [[ -z "$actual" ]] && actual="none"
   if [[ "$actual" == "$expected" ]]; then
     echo "PASS: $desc"
     PASS=$((PASS+1))
@@ -56,9 +58,9 @@ run_case() {
   fi
 }
 
-run_case "warn(count=1)は許可" \
+run_case "warn(count=1)は警告だけ渡し、許可は判定しない" \
   '{"tool_name":"Bash","tool_input":{"command":"run foo-warn now"}}' \
-  "allow"
+  "warn"
 
 run_case "ask(count=3)は確認" \
   '{"tool_name":"Bash","tool_input":{"command":"run foo-ask now"}}' \
@@ -68,13 +70,13 @@ run_case "deny(count=5)は拒否" \
   '{"tool_name":"Bash","tool_input":{"command":"run foo-deny now"}}' \
   "deny"
 
-run_case "pre_edit(count=2)は許可" \
+run_case "pre_edit(count=2)は警告だけ渡し、許可は判定しない" \
   '{"tool_name":"Edit","tool_input":{"file_path":"x.ts","new_string":"bar-edit-content"}}' \
-  "allow"
+  "warn"
 
-run_case "マッチなしは許可" \
+run_case "マッチなしは何も返さない" \
   '{"tool_name":"Bash","tool_input":{"command":"echo hello"}}' \
-  "allow"
+  "none"
 
 echo "---"
 echo "PASS=$PASS FAIL=$FAIL"

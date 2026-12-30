@@ -7,14 +7,22 @@ set -uo pipefail
 INPUT=$(cat)
 CMD=$(echo "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null) || exit 0
 
-if ! echo "$CMD" | command grep -qE '(^|[^[:alnum:]_-])(gh[[:space:]]+pr[[:space:]]+(create|ready)|glab[[:space:]]+mr[[:space:]]+create)([^[:alnum:]_-]|$)'; then
+# 検索語や JSON に書かれただけの文字列では止めないよう、コマンドが始まる位置だけを見る。
+# バッククォートの直後は対象にしない（コミットメッセージの Markdown と区別できないため）。
+# 引用符の中でも ; や ( の直後なら止まる。引用符の中を無視すると "$(...)" で PR を作るコマンドを見逃すため、止まる側に倒す。
+S='[[:space:]]'
+START="(^|[;&|({]|(^|$S)(if|elif|while|until|then|do|else)$S|(ba|z)?sh$S+-[a-z]*c$S+[\"'])$S*"
+PREFIX="([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]]*)$S+|(command|env|time|timeout$S+[^[:space:]]+)$S+|!$S+)*"
+TARGET="(gh$S+pr$S+(create|ready)|glab$S+mr$S+create)([^[:alnum:]_-]|\$)"
+if ! echo "$CMD" | command grep -qE "$START$PREFIX$TARGET"; then
   exit 0
 fi
 
 TRANSCRIPT=$(echo "$INPUT" | jq -r '.transcript_path // ""')
 
 # [g] は hook 編集時に本パターン自体が transcript に載って誤判定するのを防ぐ
-if [[ -f "$TRANSCRIPT" ]] && command grep -qE '"skill":"japanese-tech-writin[g]"|<command-name>/japanese-tech-writin[g]</command-name>' "$TRANSCRIPT"; then
+# dotfiles では home/.claude/skills のスキルが home:<名前> で呼ばれるため、接頭辞も受け付ける
+if [[ -f "$TRANSCRIPT" ]] && command grep -qE '"skill":"(home:)?japanese-tech-writin[g]"|<command-name>/(home:)?japanese-tech-writin[g]</command-name>' "$TRANSCRIPT"; then
   exit 0
 fi
 

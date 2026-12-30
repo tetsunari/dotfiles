@@ -54,7 +54,7 @@
 
 | count | permissionDecision |
 |---|---|
-| 1〜2 | allow（警告メッセージを合わせて出力） |
+| 1〜2 | 返さない（警告メッセージを`additionalContext`で渡す。`allow`は許可の確認を飛ばすため使わない） |
 | 3〜4 | ask |
 | 5以上 | deny |
 
@@ -70,7 +70,7 @@
 
 ## テスト方針
 
-`feedback-guard.sh`単体に対し、PreToolUse入力JSONのサンプル（Bash/Edit × count 1/3/5パターン）をstdin経由で流し、出力JSONの`permissionDecision`が期待通りか手動検証する。既存hookに自動テストは無いため同水準に留める。
+`feedback-guard.sh`単体に対し、PreToolUse入力JSONのサンプル（Bash/Edit × count 1/3/5パターン）をstdin経由で流し、出力JSONが期待通りか（count 1〜2は`additionalContext`、3以上は`permissionDecision`）を`test-feedback-guard.sh`で検証する。
 
 ## 将来の拡張候補（本設計のスコープ外）
 
