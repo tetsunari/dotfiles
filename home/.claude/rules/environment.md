@@ -1,5 +1,5 @@
 ---
-description: "コマンドエイリアス設定：cat=bat, ls=eza, find=fd, grep=rg, cd=zoxide"
+description: "コマンドエイリアス設定：cat=bat, ls=eza, find=fd, grep=grep --colour=always, cd=zoxide"
 alwaysApply: true
 ---
 # 環境設定
