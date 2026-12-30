@@ -20,7 +20,7 @@ AWS CLI (readonly) で Cost Explorer を調査し、コードベースも深掘�
 ```bash
 # 直近30日 サービス別コスト（降順）
 aws ce get-cost-and-usage \
-  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d),End=$(date +%Y-%m-%d) \
+  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d 2>/dev/null || date -v-30d +%Y-%m-%d),End=$(date +%Y-%m-%d) \
   --granularity MONTHLY \
   --metrics "UnblendedCost" \
   --group-by Type=DIMENSION,Key=SERVICE \
@@ -35,19 +35,19 @@ aws ce get-rightsizing-recommendations \
 
 # Savings Plans 使用率
 aws ce get-savings-plans-utilization \
-  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d),End=$(date +%Y-%m-%d) \
+  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d 2>/dev/null || date -v-30d +%Y-%m-%d),End=$(date +%Y-%m-%d) \
   --query 'Total.Utilization' \
   --output json 2>/dev/null || echo "Savings Plans: 未契約"
 
 # Reserved Instance 使用率
 aws ce get-reservation-utilization \
-  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d),End=$(date +%Y-%m-%d) \
+  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d 2>/dev/null || date -v-30d +%Y-%m-%d),End=$(date +%Y-%m-%d) \
   --query 'Total.UtilizationPercentage' \
   --output json 2>/dev/null || echo "RI: 未契約"
 
 # コスト異常検知
 aws ce get-anomalies \
-  --date-interval StartDate=$(date -d '30 days ago' +%Y-%m-%d),EndDate=$(date +%Y-%m-%d) \
+  --date-interval StartDate=$(date -d '30 days ago' +%Y-%m-%d 2>/dev/null || date -v-30d +%Y-%m-%d),EndDate=$(date +%Y-%m-%d) \
   --query 'Anomalies[*].{Service:AnomalyScore.CurrentScore,Impact:Impact.TotalImpact}' \
   --output table 2>/dev/null || echo "異常なし"
 ```
@@ -59,7 +59,7 @@ Phase 1 で上位5サービスを特定後、各サービスをリソース別�
 ```bash
 # 例: Lambda の詳細（上位サービスを代入）
 aws ce get-cost-and-usage \
-  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d),End=$(date +%Y-%m-%d) \
+  --time-period Start=$(date -d '30 days ago' +%Y-%m-%d 2>/dev/null || date -v-30d +%Y-%m-%d),End=$(date +%Y-%m-%d) \
   --granularity DAILY \
   --metrics "UnblendedCost" \
   --filter '{"Dimensions":{"Key":"SERVICE","Values":["AWS Lambda"]}}' \
