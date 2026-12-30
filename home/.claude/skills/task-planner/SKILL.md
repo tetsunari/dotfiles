@@ -71,8 +71,3 @@ TaskCreateツールで各タスクを登録し、TaskUpdateで依存関係（add
 - **Clear dependencies** - 依存関係を明確に
 - **Testable tasks** - 各タスクが検証可能
 - **Incremental delivery** - 段階的にデリバリー
-
-## Integration
-
-- **kaizen** skill: 段階的改善の視点
-- **superpowers:subagent-driven-development** skill: タスク並列実行

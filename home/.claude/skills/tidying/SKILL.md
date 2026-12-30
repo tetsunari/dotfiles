@@ -1,6 +1,6 @@
 ---
 name: tidying
-description: Guide structural code improvements using Kent Beck's Tidy First methodology. Tidying is small, safe, structural-only refactoring (no behavior change) - extract methods, rename variables, remove duplication. Use when seeing messy code, before behavioral changes, after features complete. Separate from kaizen (continuous improvement mindset) and simplify (efficiency focus). Triggers: "tidy up this code" / "整理して" / "リファクタして" / "コードが汚い"
+description: 振る舞いを変えずにコードの構造だけを小さく整える時に使う（Kent Beck の Tidy First）。「整理して」「リファクタして」「コードが汚い」「tidy up this code」と言われた時、機能変更の前に読みにくいコードを見つけた時、機能の完成後に起動。メソッドの抽出・変数名の変更・重複の除去を、機能変更とは別のコミットで行う。効率の改善が目的なら simplify を使う。
 allowed-tools: Read, Edit
 ---
 
@@ -8,8 +8,8 @@ allowed-tools: Read, Edit
 
 Apply Kent Beck's "Tidy First?" philosophy: small, safe structural changes that improve code without changing behavior. Tidying is separate from feature work and gets its own commits.
 
-- **Behavior Contract**: See `behavior-contract.md` for what defines "behavior" (inputs, outputs, side effects, errors)
-- **Context Boundaries**: See `context-boundaries.md` for frontend/backend/CLI/library specifics
+- **Behavior Contract**: See `references/behavior-contract.md` for what defines "behavior" (inputs, outputs, side effects, errors)
+- **Context Boundaries**: See `references/context-boundaries.md` for frontend/backend/CLI/library specifics
 
 ## Core Principle
 
@@ -25,8 +25,8 @@ Tidyings are:
 
 | Timing | Trigger | Flow |
 |--------|---------|------|
-| **Tidy First** | Code is hard to change | `/tidy:first` → `refactor:` commit → behavioral change → `feat:/fix:` commit |
-| **Tidy After** | Feature revealed better structure | behavioral change → `feat:/fix:` commit → `/tidy:after` → `refactor:` commit |
+| **Tidy First** | Code is hard to change | tidy → `refactor:` commit → behavioral change → `feat:/fix:` commit |
+| **Tidy After** | Feature revealed better structure | behavioral change → `feat:/fix:` commit → tidy → `refactor:` commit |
 | **Tidy Later** | Tidying too big or off-focus | Note opportunity → backlog/TODO → continue current work |
 
 ## Decision Framework

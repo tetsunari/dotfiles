@@ -62,6 +62,9 @@ const schema = z.object({
 const validated = schema.parse(input)
 ```
 
+- 不正な状態は型で表せないようにする（例：`status: string` ではなく、状態ごとに必要な値を持つ union 型）
+- 必須の設定は起動時に検証し、欠けていたら起動を止める
+
 ## Comments
 
 情報には置き場所がある。置き場所を間違えた情報は、読み手が探しても見つからないか、

@@ -64,4 +64,4 @@ allowed-tools: Read, Grep, Glob
 
 - 構造のみの安全な整理は `tidying`
 - seam を決めてテストを置くのは `tdd`
-- 過剰設計の抑制は `kaizen` および `rules/core-principles.md`（シンプル第一）
+- 過剰設計の抑制は `rules/ponytail.md` および `rules/core-principles.md`（シンプル第一）
