@@ -174,7 +174,7 @@ try {
   console.error('Error:', error)
   return {
     statusCode: 500,
-    body: JSON.stringify({ message: getErrorMessage(error) }),
+    body: JSON.stringify({ message: extractErrorMessage(error) }),
   }
 }
 ```
@@ -192,7 +192,7 @@ export const handler = async (event: EventBridgeEvent<string, Payload>): Promise
 ### エラーメッセージ取得ヘルパー
 
 ```typescript
-export function getErrorMessage(error: unknown): string {
+export function extractErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 ```
@@ -211,7 +211,7 @@ if (!tableName) throw new Error('TABLE_NAME is required')
 ### 型安全な取得関数
 
 ```typescript
-export function getEnv(key: string, defaultValue?: string): string {
+export function resolveEnv(key: string, defaultValue?: string): string {
   const value = process.env[key]
   if (!value && !defaultValue) {
     throw new Error(`Environment variable ${key} is not set`)
@@ -239,7 +239,7 @@ Lambda実行が終了する前に全ての非同期処理が完了している�
 // 注意: レスポンス返却後も非同期で監視（完了を待たない）
 checkStatusAsync(commandId)
   .then((output) => console.log('Command completed:', output))
-  .catch((error) => console.error('Command failed:', getErrorMessage(error)))
+  .catch((error) => console.error('Command failed:', extractErrorMessage(error)))
 
 return { statusCode: 202, body: JSON.stringify({ id: commandId }) }
 ```
@@ -268,7 +268,7 @@ try {
 } catch (error) {
   if (resourceAllocated) {
     await releaseResource().catch((e) => {
-      console.warn('Rollback failed:', getErrorMessage(e))
+      console.warn('Rollback failed:', extractErrorMessage(e))
     })
   }
   throw error

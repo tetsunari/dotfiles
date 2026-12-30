@@ -228,7 +228,7 @@ async function verifyWalletOwnership(publicKey: string, signature: string, messa
 async function verifyTransaction(transaction: Transaction) {
   if (transaction.to !== expectedRecipient) throw new Error('Invalid recipient')
   if (transaction.amount > maxAmount) throw new Error('Amount exceeds limit')
-  const balance = await getBalance(transaction.from)
+  const balance = await fetchBalance(transaction.from)
   if (balance < transaction.amount) throw new Error('Insufficient balance')
   return true
 }

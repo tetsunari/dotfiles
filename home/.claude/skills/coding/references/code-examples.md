@@ -58,10 +58,10 @@ interface Market {
   created_at: Date
 }
 
-function getMarket(id: string): Promise<Market> { }
+function fetchMarket(id: string): Promise<Market> { }
 
 // ❌ BAD: Using 'any'
-function getMarket(id: any): Promise<any> { }
+function fetchMarket(id: any): Promise<any> { }
 ```
 
 ## React Best Practices
