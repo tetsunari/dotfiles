@@ -52,15 +52,12 @@
   "skillOverrides": {
     "software-architecture": "off",
     "aws-lambda-typescript": "off",
-    "tradeoff": "off",
-    "information-design": "off",
-    "deploy-commander": "off",
+    "information-design": "user-invocable-only",
     "aws-blocks": "off",
     "launch-with-aws": "off",
     "aws-sdk-swift-usage": "off",
     "openapi-conventions": "off",
-    "agent-design-review": "off",
-    "full-scan": "off",
+    "full-scan": "user-invocable-only",
     "db-architect": "off",
     "coding": "off"
   },
