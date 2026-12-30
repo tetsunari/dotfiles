@@ -32,21 +32,15 @@ allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 
 ### Step 2: Codex に投げる
 
-**既定はワンショット（経路A）**（`rules/trinity-development.md` 規約9）。
-経路Bは以下を**両方**満たす時のみ選ぶ。片方でも欠ければ経路A。
+**既定はワンショット**（`rules/trinity-development.md` 規約9）。
+次の**両方**を満たすときだけ、`references/herdr-reviewer.md` を読んで Herdr のペインに常駐させる。
 
-1. `HERDR_ENV=1`（下記で判定）
+1. `test "${HERDR_ENV:-}" = 1` が成功する
 2. ユーザーが往復レビューを明示している。該当する語:
    「Herdr で」「ペインに常駐」「往復で詰めたい」「対話でレビュー」「reviewer を立てて」
 
-```bash
-test "${HERDR_ENV:-}" = 1 && echo "条件1 OK" || echo "経路A 確定"
-```
-
-条件1のみ満たし条件2が無い場合、経路Bを勝手に選ばない。往復が有効そうなら
-経路Aを実行したうえで「Herdr 常駐に切り替えるか」をユーザーに尋ねる。
-
-#### 経路A: ワンショット（既定）
+1 だけを満たすときは、勝手に常駐させない。往復が有効そうなら、ワンショットで
+実行したうえで「Herdr 常駐に切り替えるか」をユーザーに尋ねる。
 
 ```bash
 codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \
@@ -63,31 +57,6 @@ codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \
 - 結果は `-o` でファイルに回収する。標準出力にはログが混ざる
 - 標準出力に出る `rmcp transport` / `websocket` の ERROR 行は**非致命**なので無視してよい
 - 標準出力の `session id:` を控える（次ラウンドで使う）
-
-#### 経路B: Herdr ペインに常駐（上記の条件1・2を両方満たす場合のみ）
-
-手順の詳細は `herdr` スキルに従う。要点のみ:
-
-```bash
-herdr pane split --current --direction right --cwd "$PWD" --no-focus
-herdr agent start reviewer --kind codex --pane <returned-pane-id>
-herdr agent prompt reviewer "<レビュー依頼文>" --wait --timeout 180000
-herdr agent read reviewer --source recent-unwrapped --lines 200
-```
-
-- **計画本文をプロンプトに貼らず、計画ファイルのパスを渡して読ませる。**
-  `agent prompt` の送信遅延はプロンプト長に比例して伸びる
-- **起動直後の初回プロンプトは取りこぼすことがある**（実測: `agent prompt --wait` が
-  成功を返したのに Codex の入力欄は空・Context 0% のまま）。送信後は必ず
-  `agent read` で着弾を確認し、届いていなければ再送する
-- 応答が読み切れない場合（alternate screen）は、Codex に Markdown ファイルへ
-  書かせてパスだけ返させる。`herdr` スキルの読み取り節を参照
-- Windows 版 claude から使う場合、`herdr` は Git Bash の shim
-  （`~/.local/bin/herdr`）経由で WSL 側 CLI を叩く。`--cwd` の UNC パスは
-  shim が WSL パスへ変換する。`HERDR_ENV` は `~/.zshenv` の `WSLENV` で伝搬させている
-- レビュー終了後、**自分が作ったペインのみ**を閉じる
-
-Step 3 以降のトリアージは経路によらず共通。
 
 ### Step 3: 指摘のトリアージ
 
@@ -114,7 +83,7 @@ Codex の指摘を**そのままユーザーに流さない**。以下の形式�
 ### Step 5: 再レビュー（必要な場合）
 
 修正後に再度かけるときは、同じセッションを継続する。
-経路Bなら `herdr agent prompt reviewer "<追加指示>" --wait` を再度送るだけでよい（session id 不要）。
+Herdr に常駐させているときは、`references/herdr-reviewer.md` に従う。
 
 ```bash
 codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \

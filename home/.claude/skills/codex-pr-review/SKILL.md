@@ -36,47 +36,21 @@ allowed-tools: Read, Bash, Grep, Glob
 
 ### Step 2: 実行と回収
 
-**既定はワンショット（経路A）**（`rules/trinity-development.md` 規約9）。
-経路Bは以下を**両方**満たす時のみ選ぶ。片方でも欠ければ経路A。
+**既定はワンショット**（`rules/trinity-development.md` 規約9）。
+次の**両方**を満たすときだけ、`../codex-plan-review/references/herdr-reviewer.md` を読んで Herdr のペインに常駐させる。
 
-1. `HERDR_ENV=1`（下記で判定）
+1. `test "${HERDR_ENV:-}" = 1` が成功する
 2. ユーザーが往復レビューを明示している。該当する語:
    「Herdr で」「ペインに常駐」「往復で詰めたい」「対話でレビュー」「reviewer を立てて」
 
-```bash
-test "${HERDR_ENV:-}" = 1 && echo "条件1 OK" || echo "経路A 確定"
-```
-
-条件1のみ満たし条件2が無い場合、経路Bを勝手に選ばない。往復が有効そうなら
-経路Aを実行したうえで「Herdr 常駐に切り替えるか」をユーザーに尋ねる。
-
-#### 経路A: ワンショット（既定）
+1 だけを満たすときは、勝手に常駐させない。往復が有効そうなら、ワンショットで
+実行したうえで「Herdr 常駐に切り替えるか」をユーザーに尋ねる。
 
 リポジトリのルートで実行する。標準出力に出る `rmcp transport` / `websocket` の
 ERROR 行は**非致命**なので、提示する際は除去してよい。
 
 **`< /dev/null` を必ず付ける**（例: `codex review --base main < /dev/null > /tmp/codex-review.log 2>&1`）。
 無いと `Reading additional input from stdin...` のまま無言で止まる。バックグラウンド実行でも同じ。
-
-#### 経路B: Herdr ペインに常駐（上記の条件1・2を両方満たす場合のみ）
-
-差分の疑問点を Codex と往復で詰めたい時に使う。手順の詳細は `herdr` スキルに従う。
-
-```bash
-herdr pane split --current --direction right --cwd "$PWD" --no-focus
-herdr agent start reviewer --kind codex --pane <returned-pane-id>
-herdr agent prompt reviewer "このリポジトリの <範囲> をレビューしてください" --wait --timeout 180000
-herdr agent read reviewer --source recent-unwrapped --lines 200
-```
-
-- **差分本文をプロンプトに貼らない。** ペインの cwd がリポジトリルートなので、
-  Codex 自身に `git diff` を実行させる
-- 追加の問いは `herdr agent prompt reviewer "<追加指示>" --wait` を再送するだけでよい
-- **起動直後の初回プロンプトは取りこぼすことがある**（実測: `--wait` が成功を返したのに
-  Codex の入力欄は空のまま）。送信後は `agent read` で着弾を確認し、無ければ再送する
-- Windows 版 claude から使う場合、`herdr` は Git Bash の shim
-  （`~/.local/bin/herdr`）経由で WSL 側 CLI を叩く
-- レビュー終了後、**自分が作ったペインのみ**を閉じる
 
 ### Step 2.5: 運用の観点（デプロイの手順書があるリポジトリだけ）
 
