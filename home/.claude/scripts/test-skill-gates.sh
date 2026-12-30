@@ -74,6 +74,11 @@ GH_TOKEN=x gh pr create
 GH_TOKEN="$(cat t)" gh pr create
 command gh pr create
 timeout 60 gh pr create
+timeout -k 5 60 gh pr create
+/opt/homebrew/bin/gh pr create --fill
+exec gh pr ready 12
+env -u GH_TOKEN gh pr create
+env -i PATH=/bin gh pr create
 if ! gh pr create; then echo ng; fi
 bash -c "gh pr create --fill"
 zsh -ic 'gh pr create --fill'
@@ -87,6 +92,7 @@ gh pr view 12
 gh pr create-foo
 rg "gh pr create" home
 rg -c "gh pr create" home
+rg -u "gh pr create" home
 echo '{"command":"gh pr create"}' | ./hook.sh
 git commit -m "`gh pr create` の前に確認する"
 EOF

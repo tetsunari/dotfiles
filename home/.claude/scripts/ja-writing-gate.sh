@@ -12,8 +12,9 @@ CMD=$(echo "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null) || exit 0
 # 引用符の中でも ; や ( の直後なら止まる。引用符の中を無視すると "$(...)" で PR を作るコマンドを見逃すため、止まる側に倒す。
 S='[[:space:]]'
 START="(^|[;&|({]|(^|$S)(if|elif|while|until|then|do|else)$S|(ba|z)?sh$S+-[a-z]*c$S+[\"'])$S*"
-PREFIX="([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]]*)$S+|(command|env|time|timeout$S+[^[:space:]]+)$S+|!$S+)*"
-TARGET="(gh$S+pr$S+(create|ready)|glab$S+mr$S+create)([^[:alnum:]_-]|\$)"
+OPTS="(-[uk]$S+[^[:space:]]+$S+|-[^[:space:]]+$S+)*"
+PREFIX="([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]]*)$S+|(command|exec|env|time|nohup)$S+$OPTS|timeout$S+$OPTS[^[:space:]]+$S+|!$S+)*"
+TARGET="([^[:space:]\"'=]*/)?(gh$S+pr$S+(create|ready)|glab$S+mr$S+create)([^[:alnum:]_-]|\$)"
 if ! echo "$CMD" | command grep -qE "$START$PREFIX$TARGET"; then
   exit 0
 fi
