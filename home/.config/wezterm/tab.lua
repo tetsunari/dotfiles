@@ -27,6 +27,7 @@ local ICONS = {
   terminal = wezterm.nerdfonts.md_apple,
   -- File Manager
   yazi = wezterm.nerdfonts.md_folder,
+  herdr = wezterm.nerdfonts.md_view_dashboard,
   -- AI Tools
   claude = wezterm.nerdfonts.md_robot,
   gemini = wezterm.nerdfonts.md_google_assistant,
@@ -38,7 +39,7 @@ local ICONS = {
 -- 順序重要: nvimはvimより先にチェック、lazygitはlg/gitより先に
 local SPECIAL_PROCESSES_ORDER = {
   "nvim", "lazygit", "lg", "docker", "ssh", "vim", "git",
-  "yazi",
+  "yazi", "herdr",
   "claude", "gemini", "codex",
 }
 local SPECIAL_PROCESSES = {
@@ -51,6 +52,7 @@ local SPECIAL_PROCESSES = {
   git = { bg = "#F05032" },     -- オレンジ
   -- File Manager
   yazi = { bg = "#7aa2f7", name = "poptab" },    -- poptab として表示
+  herdr = { bg = "#0F7EA8" },
   -- AI Tools
   claude = { bg = "#D97757" },  -- Anthropic オレンジ
   gemini = { bg = "#4285F4" },  -- Google 青
@@ -65,52 +67,28 @@ wezterm.GLOBAL = wezterm.GLOBAL or {}
 wezterm.GLOBAL.mode_text = wezterm.GLOBAL.mode_text or ""
 
 -- =============================================================================
--- モードごとのカーソル色（OSCエスケープシーケンス用）
--- =============================================================================
-local MODE_CURSOR_COLORS = {
-  leader = "#9d7cd8",   -- 紫（Leader）
-  copy = "#e0af68",     -- 黄色（Copy/Search）
-  resize = "#7aa2f7",   -- 青（Resize）
-  default = colors.accent_purple,  -- デフォルト（appearance.luaと同じ）
-}
-
--- 前回のカーソル色を記録（不要な更新を避けるため）
-local last_cursor_color = nil
-
--- =============================================================================
 -- モード状態の更新
 -- =============================================================================
 local function setup_mode_tracking()
   wezterm.on("update-status", function(window, pane)
     local mode_text = ""
-    local cursor_color = MODE_CURSOR_COLORS.default
 
     local key_table = window:active_key_table()
     if key_table then
       if key_table == "resize_pane" then
         mode_text = " 󰩨 RESIZE "
-        cursor_color = MODE_CURSOR_COLORS.resize
       elseif key_table == "copy_mode" or key_table == "search_mode" then
         mode_text = " 󰆏 COPY "
-        cursor_color = MODE_CURSOR_COLORS.copy
       else
         mode_text = " " .. key_table:upper() .. " "
-        cursor_color = MODE_CURSOR_COLORS.default
       end
     elseif window:leader_is_active() then
       mode_text = " 󰌌 LEADER "
-      cursor_color = MODE_CURSOR_COLORS.leader
     end
 
-    -- モード状態を更新
+    -- モード状態を更新。カーソル色を set_config_overrides で変えると、設定の再読み込みで
+    -- Leader の入力待ちとリサイズモードが解除されるため、ここでは変えない
     wezterm.GLOBAL.mode_text = mode_text
-
-    -- カーソル色変更（OSCエスケープシーケンスを使用）
-    if last_cursor_color ~= cursor_color then
-      last_cursor_color = cursor_color
-      -- OSC 12 でカーソル色を変更: \x1b]12;<color>\x1b\\
-      pane:inject_output("\x1b]12;" .. cursor_color .. "\x1b\\")
-    end
 
     -- 左ステータス: ワークスペース名を表示（2つ以上ある場合）
     local workspaces = wezterm.mux.get_workspace_names()
@@ -186,6 +164,13 @@ local function setup_tab_title()
           break
         end
       end
+    end
+
+    -- WSL では foreground が wslhost.exe になるため、シェルが立てる user var で判定する
+    if not is_special and (pane.user_vars or {}).IN_HERDR == "1" then
+      is_special = true
+      matched_name = "herdr"
+      matched_proc_info = SPECIAL_PROCESSES.herdr
     end
 
     -- SSH の特別検出: title が "ssh " で始まる場合（コマンド実行中）

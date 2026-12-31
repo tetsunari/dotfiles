@@ -1,7 +1,7 @@
 -- =============================================================================
 -- WezTerm Configuration Entry Point
 -- モジュール分割版（macOS / Windows(WSL2) 共通）
--- macOS: mise の [dotfiles] で ~/.config/wezterm/ に symlink を置く
+-- macOS: mise の [dotfiles] で ~/.config/wezterm/ にコピーを置く
 -- Windows: mise bootstrap の post-dotfiles hook で %USERPROFILE%\.wezterm.lua と .config\wezterm\ にコピー
 -- =============================================================================
 local wezterm = require("wezterm")
