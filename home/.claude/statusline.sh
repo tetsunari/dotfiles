@@ -17,6 +17,7 @@ context_size=$(echo "$input" | jq -r '.context_window.context_window_size // 200
 used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // 0')
 session_id=$(echo "$input" | jq -r '.session_id // "unknown"')
 total_cost=$(echo "$input" | jq -r '.cost.total_cost_usd // 0')
+prompt_id=$(echo "$input" | jq -r '.prompt_id // ""')
 
 # State files are per-session to avoid cross-session interference when
 # multiple Claude Code windows/tabs run concurrently (see multi-process-state-management lesson)
@@ -41,20 +42,25 @@ fmt() {
 }
 
 # Session tracking
-new_session=0
+turn_base=$total_cost
 
 if [ -f "$LAST_STATE_FILE" ]; then
   last_sid=$(jq -r '.sid // ""' "$LAST_STATE_FILE" 2>/dev/null)
   last_tok=$(jq -r '.tok // 0' "$LAST_STATE_FILE" 2>/dev/null)
   last_cost=$(jq -r '.cost // 0' "$LAST_STATE_FILE" 2>/dev/null)
+  last_prompt=$(jq -r '.prompt // ""' "$LAST_STATE_FILE" 2>/dev/null)
+  # Cost at the start of the current prompt: moves only when prompt_id changes.
+  # Older Claude Code sends no prompt_id: fall back to the cost at the last redraw
+  if [ -n "$prompt_id" ] && [ "$prompt_id" = "$last_prompt" ]; then
+    turn_base=$(jq -r '.turn_base // .cost // 0' "$LAST_STATE_FILE" 2>/dev/null)
+  else
+    turn_base=$last_cost
+  fi
 
   if [ "$session_id" != "$last_sid" ] || [ "$current_used" -lt "${last_tok:-0}" ]; then
-    new_session=1
     printf '{"sid":"%s","count":0,"last_used":%d}' "$session_id" "$current_used" > "$COMPRESS_FILE"
   fi
 else
-  new_session=1
-  last_cost=0
   printf '{"sid":"%s","count":0,"last_used":%d}' "$session_id" "$current_used" > "$COMPRESS_FILE"
 fi
 
@@ -78,14 +84,11 @@ if [ -f "$COMPRESS_FILE" ]; then
   fi
 fi
 
-# Turn cost (delta since last statusline invocation)
-turn_cost="0.0000"
-if [ "$new_session" -eq 0 ]; then
-  turn_cost=$(awk "BEGIN {d=$total_cost - ${last_cost:-0}; if (d<0) d=0; printf \"%.4f\", d}")
-fi
+# Turn cost (spent since the current prompt started)
+turn_cost=$(awk "BEGIN {d=$total_cost - ${turn_base:-0}; if (d<0) d=0; printf \"%.4f\", d}")
 
 # Update last state
-printf '{"sid":"%s","tok":%d,"ts":%d,"cost":%s}' "$session_id" "$current_used" "$current_time" "$total_cost" > "$LAST_STATE_FILE"
+printf '{"sid":"%s","tok":%d,"ts":%d,"cost":%s,"prompt":"%s","turn_base":%s}' "$session_id" "$current_used" "$current_time" "$total_cost" "$prompt_id" "${turn_base:-0}" > "$LAST_STATE_FILE"
 
 # Prune stale per-session state files (older than 7 days) occasionally
 # .sl_session_* is no longer written; kept here to clear out leftovers
@@ -193,8 +196,8 @@ cwd_display=$(format_dir "$cwd_raw" "$HOME")
 git_branch=$(git -C "$cwd_raw" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "—")
 
 # Output
-# Line 1: Session context status
-# Line 2: Dir + Branch + Prompt cache + Cost
+# Line 1: Session context status + Prompt cache + Cost
+# Line 2: Dir + Branch
 # Line 3: Usage limits (Max) or Plan info (Pro)
 if [ "$has_rate_limits" -eq 1 ]; then
   usage_line=$(printf "⏱ 5h [%s] %d%%%s │ 📅 7d [%s] %d%%%s" \
@@ -208,7 +211,7 @@ fi
 session_cost_str=$(awk "BEGIN {printf \"\$%.4f\", $total_cost}")
 turn_cost_str=$(awk "BEGIN {printf \"\$%.4f\", $turn_cost}")
 
-printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s\n📁 %s  🌿 %s%s │ 💰 %s (Δ%s/turn)\n%s" \
+printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s%s │ 💰 %s (Δ%s/turn)\n📁 %s  🌿 %s\n%s" \
   "$model" \
   "$effort_str" \
   "$(fmt $current_used)" \
@@ -217,10 +220,10 @@ printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s\n📁 %s  🌿 %s%s �
   "$pct_int" \
   "$perf" \
   "$(fmt $remaining_tokens)" \
-  "$cwd_display" \
-  "$git_branch" \
   "$cache_str" \
   "$session_cost_str" \
   "$turn_cost_str" \
+  "$cwd_display" \
+  "$git_branch" \
   "$usage_line"
 
