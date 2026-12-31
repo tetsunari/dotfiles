@@ -1,9 +1,8 @@
 #!/bin/bash
 # Claude Code Enhanced Status Line
-# Model | Context | In/Out | Remaining | ETA | Compression | Burn Rate | D/W/M
+# Model | Context | In/Out | Remaining | ETA | Compression | Burn Rate | Rate limits
 
 CLAUDE_DIR="$HOME/.claude"
-USAGE_LOG="$CLAUDE_DIR/.sl_usage_log.csv"
 USAGE_CACHE="$CLAUDE_DIR/.sl_usage_cache.json"
 USAGE_CACHE_TTL=3600
 FAIL_CACHE="$CLAUDE_DIR/.sl_usage_fail.json"
@@ -14,8 +13,6 @@ input=$(cat)
 # Extract data
 model=$(echo "$input" | jq -r '.model.display_name // "Unknown"')
 effort=$(echo "$input" | jq -r '.effort | if type == "object" then .level // "" else . // "" end')
-total_input=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0')
-total_output=$(echo "$input" | jq -r '.context_window.total_output_tokens // 0')
 context_size=$(echo "$input" | jq -r '.context_window.context_window_size // 200000')
 used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // 0')
 session_id=$(echo "$input" | jq -r '.session_id // "unknown"')
@@ -27,7 +24,6 @@ SESSION_FILE="$CLAUDE_DIR/.sl_session_${session_id}.json"
 LAST_STATE_FILE="$CLAUDE_DIR/.sl_last_state_${session_id}.json"
 COMPRESS_FILE="$CLAUDE_DIR/.sl_compress_${session_id}.json"
 
-used_tokens=$((total_input + total_output))
 current_used=$(awk "BEGIN {printf \"%.0f\", ($used_pct * $context_size) / 100}")
 remaining_tokens=$((context_size - current_used))
 [ "$remaining_tokens" -lt 0 ] && remaining_tokens=0
@@ -45,9 +41,6 @@ fmt() {
   fi
 }
 
-# Initialize usage log
-[ ! -f "$USAGE_LOG" ] && echo "ts,sid,tokens" > "$USAGE_LOG"
-
 # Session & burn rate tracking
 burn_rate_str="--"
 eta_str="--"
@@ -61,9 +54,6 @@ if [ -f "$LAST_STATE_FILE" ]; then
 
   if [ "$session_id" != "$last_sid" ] || [ "$current_used" -lt "${last_tok:-0}" ]; then
     new_session=1
-    if [ -n "$last_sid" ] && [ "${last_tok:-0}" -gt 0 ]; then
-      echo "$current_time,$last_sid,$last_tok" >> "$USAGE_LOG"
-    fi
     printf '{"ts":%d,"tok":0}' "$current_time" > "$SESSION_FILE"
     printf '{"sid":"%s","count":0,"last_used":%d}' "$session_id" "$current_used" > "$COMPRESS_FILE"
   fi
@@ -124,35 +114,6 @@ if [ -f "$SESSION_FILE" ]; then
   fi
 fi
 
-# Aggregate daily/weekly/monthly
-day_start=$(date -j -v0H -v0M -v0S +%s 2>/dev/null || echo $((current_time - 86400)))
-week_ago=$((current_time - 604800))
-month_ago=$((current_time - 2592000))
-
-d_total=0; w_total=0; m_total=0
-if [ -f "$USAGE_LOG" ]; then
-  while IFS=, read -r ts sid tok; do
-    [ "$ts" = "ts" ] && continue
-    [[ "$tok" =~ ^[0-9]+$ ]] || continue
-    [ "${ts:-0}" -ge "$day_start" ] 2>/dev/null && d_total=$((d_total + tok))
-    [ "${ts:-0}" -ge "$week_ago" ] 2>/dev/null && w_total=$((w_total + tok))
-    [ "${ts:-0}" -ge "$month_ago" ] 2>/dev/null && m_total=$((m_total + tok))
-  done < "$USAGE_LOG"
-fi
-
-d_total=$((d_total + used_tokens))
-w_total=$((w_total + used_tokens))
-m_total=$((m_total + used_tokens))
-
-# Prune old entries occasionally
-if [ $((RANDOM % 50)) -eq 0 ] && [ -f "$USAGE_LOG" ]; then
-  cutoff=$((current_time - 7776000))
-  tmp="$USAGE_LOG.tmp"
-  head -1 "$USAGE_LOG" > "$tmp"
-  tail -n +2 "$USAGE_LOG" | awk -F, -v c="$cutoff" '$1 >= c' >> "$tmp"
-  mv "$tmp" "$USAGE_LOG"
-fi
-
 # Prune stale per-session state files (older than 7 days) occasionally
 if [ $((RANDOM % 50)) -eq 0 ]; then
   find "$CLAUDE_DIR" -maxdepth 1 -name '.sl_session_*.json' -o -name '.sl_last_state_*.json' -o -name '.sl_compress_*.json' 2>/dev/null | \
@@ -166,15 +127,30 @@ usage_5h_reset=""
 usage_7d_reset=""
 has_rate_limits=$(echo "$input" | jq -e '.rate_limits' >/dev/null 2>&1 && echo 1 || echo 0)
 
+# GNU date (Linux/WSL) takes -d @ts, BSD date (macOS) takes -r ts
+fmt_ts() {
+  TZ="Asia/Tokyo" date -d "@$1" "$2" 2>/dev/null || TZ="Asia/Tokyo" date -r "$1" "$2" 2>/dev/null
+}
+
 reset_5h_ts=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // 0' 2>/dev/null || echo 0)
 reset_7d_ts=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // 0' 2>/dev/null || echo 0)
 if [ "${reset_5h_ts:-0}" -gt 0 ] 2>/dev/null; then
-  r=$(TZ="Asia/Tokyo" date -d "@$reset_5h_ts" "+%H:%M" 2>/dev/null)
-  [ -n "$r" ] && usage_5h_reset="→${r}"
+  r=$(fmt_ts "$reset_5h_ts" "+%H:%M")
+  [ -n "$r" ] && usage_5h_reset=" ⏰ ${r}"
 fi
 if [ "${reset_7d_ts:-0}" -gt 0 ] 2>/dev/null; then
-  r=$(TZ="Asia/Tokyo" date -d "@$reset_7d_ts" "+%m/%d %H:%M" 2>/dev/null)
-  [ -n "$r" ] && usage_7d_reset="→${r}"
+  r=$(fmt_ts "$reset_7d_ts" "+%m/%d %H:%M")
+  [ -n "$r" ] && usage_7d_reset=" ⏰ ${r}"
+fi
+
+# Prompt cache expiry (Claude Code v2.1.251+). Absent or null: show nothing
+cache_str=""
+cache_expires=$(echo "$input" | jq -r '.prompt_cache.expires_at // 0 | floor' 2>/dev/null || echo 0)
+if [ "${cache_expires:-0}" -gt "$current_time" ] 2>/dev/null; then
+  r=$(fmt_ts "$cache_expires" "+%H:%M")
+  [ -n "$r" ] && cache_str=" │ 💾 〜${r}"
+elif [ "${cache_expires:-0}" -gt 0 ] 2>/dev/null; then
+  cache_str=" │ 💾 切れ"
 fi
 
 build_usage_bar() {
@@ -188,14 +164,8 @@ build_usage_bar() {
   echo "$bar"
 }
 
-usage_color() {
-  echo "⚡"
-}
-
 bar_5h=$(build_usage_bar "$usage_5h_pct")
 bar_7d=$(build_usage_bar "$usage_7d_pct")
-color_5h=$(usage_color "$usage_5h_pct")
-color_7d=$(usage_color "$usage_7d_pct")
 
 # Build progress bar
 pct_int=$(awk "BEGIN {printf \"%.0f\", ${used_pct:-0}}" 2>/dev/null || echo "0")
@@ -207,10 +177,14 @@ for ((i=0; i<filled; i++)); do bar+="█"; done
 for ((i=0; i<empty; i++)); do bar+="░"; done
 
 # Performance zone indicator
+# 200k is a fixed threshold: on a 1M window it is only 20%, so the percentage alone misses it
+exceeds_200k=$(echo "$input" | jq -r '.exceeds_200k_tokens // false')
 if [ "$pct_int" -ge 90 ]; then
   perf="🔴 Critical"
 elif [ "$pct_int" -ge 70 ]; then
   perf="🟠 Warning"
+elif [ "$exceeds_200k" = "true" ]; then
+  perf="🟠 200k超"
 elif [ "$pct_int" -ge 50 ]; then
   perf="🟡 Caution"
 else
@@ -246,12 +220,12 @@ git_branch=$(git -C "$cwd_raw" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "
 
 # Output
 # Line 1: Session context status
-# Line 2: Dir + Branch + Burn rate + Usage history
+# Line 2: Dir + Branch + Burn rate + Cost
 # Line 3: Usage limits (Max) or Plan info (Pro)
 if [ "$has_rate_limits" -eq 1 ]; then
-  usage_line=$(printf "⏱ 5h [%s] %d%% %s%s │ 📅 7d [%s] %d%% %s%s" \
-    "$bar_5h" "$usage_5h_pct" "$color_5h" "$usage_5h_reset" \
-    "$bar_7d" "$usage_7d_pct" "$color_7d" "$usage_7d_reset")
+  usage_line=$(printf "⏱ 5h [%s] %d%%%s │ 📅 7d [%s] %d%%%s" \
+    "$bar_5h" "$usage_5h_pct" "$usage_5h_reset" \
+    "$bar_7d" "$usage_7d_pct" "$usage_7d_reset")
 else
   sub_type=$(jq -r '.claudeAiOauth.subscriptionType // "unknown"' "$HOME/.claude/.credentials.json" 2>/dev/null)
   usage_line="📋 Plan: ${sub_type}"
@@ -260,7 +234,7 @@ fi
 session_cost_str=$(awk "BEGIN {printf \"\$%.4f\", $total_cost}")
 turn_cost_str=$(awk "BEGIN {printf \"\$%.4f\", $turn_cost}")
 
-printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s │ ⏳~%s\n📁 %s  🌿 %s │ 🔥 %s │ 💰 %s (Δ%s/turn)\n🕐 Daily:%s  🗓 Weekly:%s  📊 Monthly:%s\n%s" \
+printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s │ ⏳~%s\n📁 %s  🌿 %s │ 🔥 %s%s │ 💰 %s (Δ%s/turn)\n%s" \
   "$model" \
   "$effort_str" \
   "$(fmt $current_used)" \
@@ -273,10 +247,8 @@ printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s │ ⏳~%s\n📁 %s  �
   "$cwd_display" \
   "$git_branch" \
   "$burn_rate_str" \
+  "$cache_str" \
   "$session_cost_str" \
   "$turn_cost_str" \
-  "$(fmt $d_total)" \
-  "$(fmt $w_total)" \
-  "$(fmt $m_total)" \
   "$usage_line"
 
