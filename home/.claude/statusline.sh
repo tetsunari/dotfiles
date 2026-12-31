@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code Enhanced Status Line
-# Model | Context | In/Out | Remaining | ETA | Compression | Burn Rate | Rate limits
+# Model | Context | In/Out | Remaining | Compression | Rate limits
 
 CLAUDE_DIR="$HOME/.claude"
 USAGE_CACHE="$CLAUDE_DIR/.sl_usage_cache.json"
@@ -20,7 +20,6 @@ total_cost=$(echo "$input" | jq -r '.cost.total_cost_usd // 0')
 
 # State files are per-session to avoid cross-session interference when
 # multiple Claude Code windows/tabs run concurrently (see multi-process-state-management lesson)
-SESSION_FILE="$CLAUDE_DIR/.sl_session_${session_id}.json"
 LAST_STATE_FILE="$CLAUDE_DIR/.sl_last_state_${session_id}.json"
 COMPRESS_FILE="$CLAUDE_DIR/.sl_compress_${session_id}.json"
 
@@ -41,10 +40,7 @@ fmt() {
   fi
 }
 
-# Session & burn rate tracking
-burn_rate_str="--"
-eta_str="--"
-br_val=0
+# Session tracking
 new_session=0
 
 if [ -f "$LAST_STATE_FILE" ]; then
@@ -54,13 +50,11 @@ if [ -f "$LAST_STATE_FILE" ]; then
 
   if [ "$session_id" != "$last_sid" ] || [ "$current_used" -lt "${last_tok:-0}" ]; then
     new_session=1
-    printf '{"ts":%d,"tok":0}' "$current_time" > "$SESSION_FILE"
     printf '{"sid":"%s","count":0,"last_used":%d}' "$session_id" "$current_used" > "$COMPRESS_FILE"
   fi
 else
   new_session=1
   last_cost=0
-  printf '{"ts":%d,"tok":0}' "$current_time" > "$SESSION_FILE"
   printf '{"sid":"%s","count":0,"last_used":%d}' "$session_id" "$current_used" > "$COMPRESS_FILE"
 fi
 
@@ -93,28 +87,8 @@ fi
 # Update last state
 printf '{"sid":"%s","tok":%d,"ts":%d,"cost":%s}' "$session_id" "$current_used" "$current_time" "$total_cost" > "$LAST_STATE_FILE"
 
-# Calculate burn rate & ETA
-if [ -f "$SESSION_FILE" ]; then
-  s_start=$(jq -r '.ts' "$SESSION_FILE" 2>/dev/null || echo "$current_time")
-  elapsed=$((current_time - s_start))
-  if [ "$elapsed" -gt 10 ] && [ "$current_used" -gt 0 ]; then
-    br_val=$(awk "BEGIN {v=($current_used * 60.0) / $elapsed; printf \"%.0f\", v}")
-    burn_rate_str="$(fmt "$br_val")/min"
-
-    if [ "$br_val" -gt 0 ] 2>/dev/null; then
-      eta_sec=$(awk "BEGIN {printf \"%.0f\", ($remaining_tokens * 60.0) / $br_val}")
-      if [ "$eta_sec" -ge 3600 ] 2>/dev/null; then
-        eta_str="$(awk "BEGIN {printf \"%.1f\", $eta_sec/3600}")h"
-      elif [ "$eta_sec" -ge 60 ] 2>/dev/null; then
-        eta_str="$(awk "BEGIN {printf \"%.0f\", $eta_sec/60}")min"
-      else
-        eta_str="${eta_sec}s"
-      fi
-    fi
-  fi
-fi
-
 # Prune stale per-session state files (older than 7 days) occasionally
+# .sl_session_* is no longer written; kept here to clear out leftovers
 if [ $((RANDOM % 50)) -eq 0 ]; then
   find "$CLAUDE_DIR" -maxdepth 1 -name '.sl_session_*.json' -o -name '.sl_last_state_*.json' -o -name '.sl_compress_*.json' 2>/dev/null | \
     xargs -r -I{} find {} -maxdepth 0 -mtime +7 -delete 2>/dev/null
@@ -220,7 +194,7 @@ git_branch=$(git -C "$cwd_raw" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "
 
 # Output
 # Line 1: Session context status
-# Line 2: Dir + Branch + Burn rate + Cost
+# Line 2: Dir + Branch + Prompt cache + Cost
 # Line 3: Usage limits (Max) or Plan info (Pro)
 if [ "$has_rate_limits" -eq 1 ]; then
   usage_line=$(printf "⏱ 5h [%s] %d%%%s │ 📅 7d [%s] %d%%%s" \
@@ -234,7 +208,7 @@ fi
 session_cost_str=$(awk "BEGIN {printf \"\$%.4f\", $total_cost}")
 turn_cost_str=$(awk "BEGIN {printf \"\$%.4f\", $turn_cost}")
 
-printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s │ ⏳~%s\n📁 %s  🌿 %s │ 🔥 %s%s │ 💰 %s (Δ%s/turn)\n%s" \
+printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s\n📁 %s  🌿 %s%s │ 💰 %s (Δ%s/turn)\n%s" \
   "$model" \
   "$effort_str" \
   "$(fmt $current_used)" \
@@ -243,10 +217,8 @@ printf "🤖 %s%s │ 📊 %s/%s %s %d%% %s │ 💡残%s │ ⏳~%s\n📁 %s  �
   "$pct_int" \
   "$perf" \
   "$(fmt $remaining_tokens)" \
-  "$eta_str" \
   "$cwd_display" \
   "$git_branch" \
-  "$burn_rate_str" \
   "$cache_str" \
   "$session_cost_str" \
   "$turn_cost_str" \
