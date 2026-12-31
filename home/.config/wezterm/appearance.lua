@@ -9,27 +9,13 @@ local M = {}
 
 -- macOS固有の外観（Windows用の共通設定を上書きする）
 local function apply_mac(config)
+  -- 10.5pt では DemiBold。ファミリー名に SemiBold は含めない（ウェイト側で指定する）
   config.font = wezterm.font_with_fallback({
-    {
-      family = "Maple Mono NL NF SemiBold",
-    },
-    {
-      family = "IBM Plex Sans JP",
-    },
-    {
-      family = "Firge35Nerd Console",
-      stretch = "UltraCondensed",
-      weight = "DemiBold",
-    },
-    {
-      family = "UDEV Gothic 35NF",
-      stretch = "UltraExpanded",
-      weight = "ExtraBlack",
-    },
-    {
-      family = "JetBrainsMonoNL Nerd Font",
-      weight = "DemiBold",
-    },
+    { family = "Maple Mono NL NF JP", weight = "DemiBold" },
+    { family = "IBM Plex Sans JP", weight = "Medium" },
+    { family = "Firge35Nerd Console", weight = "Bold" },
+    { family = "UDEV Gothic 35NF", weight = "Bold" },
+    { family = "JetBrains Mono", weight = "DemiBold" },
   })
   config.font_size = 10.5
   config.scrollback_lines = 10000
@@ -37,6 +23,7 @@ local function apply_mac(config)
   config.window_decorations = "RESIZE | MACOS_FORCE_SQUARE_CORNERS"
   config.window_background_opacity = 0.80
   config.text_background_opacity = 0.80
+  config.macos_window_background_blur = 3
   config.window_padding = {
     left = 2,
     right = 2,
@@ -57,32 +44,13 @@ function M.apply_to_config(config)
   -- =============================================================================
   -- TYPOGRAPHY & READABILITY
   -- =============================================================================
+  -- 8.8pt では ExtraBold。macOS は apply_mac で DemiBold / 10.5pt に上書きする
   config.font = wezterm.font_with_fallback({
-    {
-      family = "Maple Mono NL NF SemiBold",
-      weight = "ExtraBold",
-      -- style = "Oblique",
-    },
-    -- テスト置く
-    {
-      family = "IBM Plex Sans JP",
-      weight = "Medium",
-      -- style = "Oblique",
-    },
-    {
-      family = "UDEV Gothic 35NF",
-      stretch = "UltraExpanded",
-      weight = "ExtraBlack",
-    },
-    {
-      family = "Firge35Nerd Console",
-      stretch = "UltraCondensed",
-      weight = "DemiBold",
-    },
-    -- {
-    --   family = "JetBrainsMonoNL Nerd Font",
-    --   weight = "DemiBold",
-    -- },
+    { family = "Maple Mono NL NF JP", weight = "ExtraBold" },
+    { family = "IBM Plex Sans JP", weight = "Medium" },
+    { family = "UDEV Gothic 35NF", weight = "Bold" },
+    { family = "Firge35Nerd Console", weight = "Bold" },
+    { family = "JetBrains Mono", weight = "DemiBold" },
   })
   config.font_size = 8.8
   config.line_height = 1.0
@@ -103,6 +71,8 @@ function M.apply_to_config(config)
     cursor_bg = colors.accent_purple,
     cursor_border = colors.accent_purple,
     cursor_fg = colors.bg_primary,
+    -- Leader の入力待ちと IME の変換中のカーソル色
+    compose_cursor = "#9d7cd8",
 
     selection_bg = colors.bg_tertiary,
     selection_fg = colors.fg_primary,

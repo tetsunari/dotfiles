@@ -218,33 +218,37 @@ end
 
 -- =============================================================================
 -- ネットワーク情報取得（macOS用）
+-- デフォルト経路のインターフェースが Wi-Fi デバイスなら Wi-Fi、それ以外は Ethernet
 -- =============================================================================
 local function get_network_info_mac()
-  -- system_profilerでネットワークタイプを確認
   local success, stdout, _ = wezterm.run_child_process({
     "/bin/sh", "-c",
-    "system_profiler SPNetworkDataType 2>/dev/null | grep -B 5 'IPv4 Addresses' | head -20"
+    [[
+      iface=$(route -n get default 2>/dev/null | awk '/interface:/{print $2; exit}')
+      if [ -z "$iface" ]; then
+        echo Offline
+        exit 0
+      fi
+      wifi=$(networksetup -listallhardwareports 2>/dev/null | awk '/Hardware Port:/{p=$0} /Device:/{if (p ~ /Wi-Fi|AirPort/) {print $2; exit}}')
+      # VPN が既定経路のときは、Wi-Fi に IP があるかで判定する
+      case "$iface" in
+        utun*|ppp*|ipsec*) ipconfig getifaddr "$wifi" >/dev/null 2>&1 && iface=$wifi ;;
+      esac
+      if [ "$iface" = "$wifi" ]; then
+        echo Wi-Fi
+      else
+        echo Ethernet
+      fi
+    ]],
   })
 
   if success and stdout then
-    -- Wi-Fi (AirPort) 接続チェック
-    if stdout:match("Type: AirPort") or stdout:match("Wi%-Fi") then
+    local result = stdout:gsub("%s+", "")
+    if result == "Ethernet" then
+      return ICONS.ethernet .. " Ethernet", colors.network_ethernet
+    elseif result == "Wi-Fi" then
       return ICONS.wifi .. " Wi-Fi", colors.network_wifi
     end
-
-    -- Ethernet接続チェック
-    if stdout:match("Type: Ethernet") then
-      return ICONS.ethernet .. " Ethernet", colors.network_ethernet
-    end
-  end
-
-  -- フォールバック: ifconfigでen0の状態確認
-  local ifconfig_success, ifconfig_stdout, _ = wezterm.run_child_process({
-    "/sbin/ifconfig", "en0"
-  })
-
-  if ifconfig_success and ifconfig_stdout and ifconfig_stdout:match("status: active") then
-    return ICONS.wifi .. " Connected", colors.info
   end
 
   return ICONS.offline .. " Offline", colors.network_error
@@ -252,18 +256,38 @@ end
 
 -- =============================================================================
 -- CPU情報取得（macOS用）
--- user + sys = 総CPU使用率
+-- ps の %cpu は1コア換算なので、論理コア数で割ってマシン全体の使用率にする
 -- =============================================================================
+local logical_cpu_count = nil
+
+local function get_logical_cpu_count()
+  if logical_cpu_count then
+    return logical_cpu_count
+  end
+  local success, stdout, _ = wezterm.run_child_process({
+    "/usr/sbin/sysctl", "-n", "hw.logicalcpu",
+  })
+  logical_cpu_count = (success and tonumber(stdout)) or 1
+  if logical_cpu_count < 1 then
+    logical_cpu_count = 1
+  end
+  return logical_cpu_count
+end
+
 local function get_cpu_info()
   local success, stdout, _ = wezterm.run_child_process({
     "/bin/sh", "-c",
-    "top -l 1 -n 0 | grep 'CPU usage' | awk '{gsub(/%/,\"\",$3); gsub(/%/,\"\",$5); print $3 + $5}'"
+    [[ps -A -o %cpu= | awk '{s+=$1} END {printf "%.0f\n", s}']],
   })
 
   if success and stdout then
-    local cpu = stdout:match("[%d%.]+")
+    local cpu = tonumber(stdout)
     if cpu then
-      return string.format("%s %s%%", ICONS.cpu, math.floor(tonumber(cpu) + 0.5)), colors.accent_blue
+      local pct = math.floor(cpu / get_logical_cpu_count() + 0.5)
+      if pct > 100 then
+        pct = 100
+      end
+      return string.format("%s %d%%", ICONS.cpu, pct), colors.accent_blue
     end
   end
 
