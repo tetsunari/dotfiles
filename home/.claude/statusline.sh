@@ -121,8 +121,8 @@ if [ $((RANDOM % 50)) -eq 0 ]; then
 fi
 
 # Rate limits from stdin (Claude Code v2.1.80+)
-usage_5h_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // 0' 2>/dev/null || echo 0)
-usage_7d_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // 0' 2>/dev/null || echo 0)
+usage_5h_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // 0 | floor' 2>/dev/null || echo 0)
+usage_7d_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // 0 | floor' 2>/dev/null || echo 0)
 usage_5h_reset=""
 usage_7d_reset=""
 has_rate_limits=$(echo "$input" | jq -e '.rate_limits' >/dev/null 2>&1 && echo 1 || echo 0)
