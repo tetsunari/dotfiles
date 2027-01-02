@@ -14,7 +14,7 @@ Claude Code に話しかけると、次のことができる。
 | 話しかけ方 | 行われること |
 |---|---|
 | 「今日の予定は？」 | Google カレンダーの今日の予定と、Notion の期限が近いタスクが表示される |
-| 「inbox を整理して」 | `~/vault/inbox/` のメモから私用の記録の案が作られ、承認すると保存される |
+| 「inbox を整理して」 | `~/vault/inbox/` のメモから仕事と私用の記録の案が作られ、承認すると保存される |
 | 「覚えて」 | 判断基準や記録の置き場と内容の案が出て、承認すると保存される |
 
 メールの送信、予定の変更、ページの削除は行われない。
@@ -37,7 +37,7 @@ Claude が作るのは下書きまでで、送信は人が行う。
 | 場所 | 入れる物 | GitHub |
 |---|---|---|
 | `inbox/` | 未整理のメモ | 置かない |
-| `work/` | 仕事の記録 | 置かない |
+| `work/` | 仕事の記録 | 非公開の `vault-work` |
 | `personal/` | 私用の記録 | 非公開の `vault-personal` |
 | `shared/` | どの PC でも使う判断基準 | 非公開の `vault-shared` |
 
@@ -76,14 +76,13 @@ GitHub から記録を取得し、push 前の検査を入れる。
    mkdir -p ~/vault/inbox ~/vault/.obsidian
    gh repo clone vault-shared ~/vault/shared
    gh repo clone vault-personal ~/vault/personal
-   git init -q -b main ~/vault/work
-   cp ~/vault/personal/.gitignore ~/vault/work/.gitignore
+   gh repo clone vault-work ~/vault/work
    ```
 
-2. `shared` と `personal` に、鍵やトークンを見つけたら push を止めるフックを入れる
+2. 鍵やトークンを見つけたら push を止めるフックを、3つのリポジトリに入れる
 
    ```sh
-   for name in shared personal; do
+   for name in shared personal work; do
      cat > ~/vault/$name/.git/hooks/pre-push <<'EOF'
    #!/bin/sh
    # 鍵やトークンが混ざった push を止める。平文のパスワードは見つけられない
@@ -95,26 +94,14 @@ GitHub から記録を取得し、push 前の検査を入れる。
    done
    ```
 
-3. `work` に、push を必ず止めるフックを入れる
-
-   ```sh
-   cat > ~/vault/work/.git/hooks/pre-push <<'EOF'
-   #!/bin/sh
-   # 仕事の記録はこの PC の外へ出さない
-   echo "[vault] work は push しない決まり" >&2
-   exit 1
-   EOF
-   chmod +x ~/vault/work/.git/hooks/pre-push
-   ```
-
-4. フックに実行権限が付いたことを確かめる。`x` の無いフックは無視され、push が止まらない
+3. フックに実行権限が付いたことを確かめる。`x` の無いフックは無視され、push が止まらない
 
    ```sh
    ls -l ~/vault/{shared,personal,work}/.git/hooks/pre-push
    ```
 
 > [!CAUTION]
-> **`work/` と `inbox/` は GitHub に無い。PC を買い替えるときは、古い PC から手でコピーする。**
+> **`inbox/` は GitHub に無い。PC を買い替えるときは、古い PC から手でコピーする。**
 
 ### 3. Obsidian で開く
 
@@ -221,7 +208,7 @@ launchctl bootout gui/$(id -u)/daily-brief && rm ~/Library/LaunchAgents/daily-br
 | メールの下書き、Notion のページの作成と更新 | 確認画面が出る | `connector-guard.sh` |
 | `shared/` への書き込みと push | 確認画面が出る | `vault-guard.py` |
 | `shared/` を Bash で書き換える操作、Vault のフォルダごとの削除 | 止まる | `vault-guard.py` |
-| `work/` の push | 止まる | Git の pre-push |
+| 鍵やトークンを含む記録の push | 止まる | Git の pre-push（gitleaks） |
 
 確認画面は最初から「Yes」が選ばれている。
 Enter を続けて押すと通るので、内容を読んでから答える。
@@ -252,12 +239,6 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
 ```
 
 `MCP_CONNECTION_NONBLOCKING=0` を外さない。外すと、コネクタの接続を待たずに始まり、ツール名が出ないことがある。
-
-### 会社の許可が出たとき
-
-`rules/vault.md` の「この行がある間は、業務データを Vault のどこにも書かない。」の行を、`~/dotfiles/home/.claude/rules/vault.md` から消して反映する。
-Claude はこの行がある間、仕事の記録を保存しない。
-`work` の push を止めるフックは残す。保存の許可が出ても、仕事の記録は GitHub に置かない。
 
 ## 困ったとき
 

@@ -11,7 +11,7 @@ allowed-tools: Read, ToolSearch, mcp__claude_ai_Google_Calendar__list_events, mc
 # 朝の確認
 
 私用の予定とタスクを読み、今日やることを決められる形で出す。
-仕事の予定とタスクは、会社の許可が出るまで対象にしない。
+仕事の予定とタスクは対象にしない。
 
 ## 1. 日付と取得元を決める
 

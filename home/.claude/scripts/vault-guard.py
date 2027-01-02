@@ -27,7 +27,7 @@ SENDERS = {"agy", "codex", "run_agy.py"}
 
 NO_RULES = "この PC には rules/vault.md が無いので、Vault には保存しない"
 KEEP_CHECKS = "push 前の検査を外す操作は止めている。フックと Git の設定はユーザーが直す"
-WHOLE = "Vault 全体やフォルダごとの削除と移動は止めている。work は GitHub に控えが無い"
+WHOLE = "Vault 全体やフォルダごとの削除と移動は止めている。push していない記録と inbox は、GitHub に控えが無い"
 EDIT_SHARED = "shared は GitHub を通してほかの PC にも届く。社外秘と私事が無いことを差分で確かめる"
 PUSH_SHARED = "shared を GitHub に送る。送る差分に社外秘と私事が無いことを確かめる"
 SEND = "Vault の中身は agy と codex に渡さない決まり。中身を渡さないことを確かめる"
