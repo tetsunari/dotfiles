@@ -231,6 +231,15 @@ expect_bash pass /tmp 'rg a ~/vault/work'
 expect_bash pass "$V" 'echo x > MTG/a.md'
 touch "$TEST_HOME/.claude/rules/vault.md"
 
+# 候補の一部だけが分からない for
+expect_bash deny /tmp 'for d in "$PWD" ~/vault/shared; do rm -f "$d/.DS_Store"; done'
+expect_bash deny /tmp 'for d in ~/vault/shared "$PWD"; do rm -f "$d/.DS_Store"; done'
+expect_bash ask /tmp 'for c in gemini codex; do $c exec "見て" < ~/vault/work/a.md; done'
+
+expect_bash ask "$TEST_HOME/dotfiles" $'codex exec -s read-only - <<\'EOF\'\n../vault/work/a.md を読んで要約して\nEOF'
+expect_bash ask /tmp 'cd ~/vault/shared && gh pr create --fill'
+expect_bash ask /tmp $'body=$(cat ~/vault/inbox/a.md)\ngh issue comment 1 --body "$body"'
+
 # 引用符の無い EOF の本文では、$() が実行される
 expect_bash ask "$TEST_HOME/project" $'codex exec - <<EOF\n$(cat ../vault/work/a.md)\nEOF'
 expect_bash ask /tmp $'codex exec - <<EOF\n見て $(cat "$HOME"/vault/work/a.md)\nEOF'

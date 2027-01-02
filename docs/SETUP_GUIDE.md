@@ -128,7 +128,7 @@ GitHub から記録を取得し、push 前の検査を入れる。
    brew install --cask obsidian
    ```
 
-3. Obsidian の「保管庫を管理」から `~/vault` を開き、`inbox`、`work`、`personal`、`shared` の4つが見えることを確かめる
+3. Obsidian の「保管庫を管理」から `~/vault` を開き、`inbox` と、手順2で取得したフォルダが見えることを確かめる
 
 自動で push するプラグインは入れない。`shared` を push する前の確認を通らないため。
 
@@ -328,11 +328,11 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
    )
    ```
 
-3. 同じ見出しの教訓が2つないかを調べる。見出しが出たら、1つにまとめてコミットする
+3. 同じファイルに、同じ見出しの教訓が2つないかを調べる。見出しが出たら、1つにまとめてコミットする
 
    ```sh
    cd ~/.config/claude/lessons
-   command grep -rh --include='*.md' '^### ' . | LC_ALL=C sort | LC_ALL=C uniq -d
+   command grep -r --include='*.md' '^### ' . | LC_ALL=C sort | LC_ALL=C uniq -d
    ```
 
 4. [Claude への教訓を揃える](#6-claude-への教訓を揃える)の手順2でフックを入れ、push する

@@ -158,6 +158,8 @@ class Judge(vault_guard.Judge):
             self.cwd = "$UNKNOWN"
         self.judge(name, words)
         quiet = name in QUIET or (name == "git" and vault_guard.reads_git(self.git_command(words)[1]))
+        # bash -c の中身は、別に数えてある
+        quiet |= name == "eval" or (name in vault_guard.SHELLS and any(re.match(r"-\w*c$", w) for w in words[1:]))
         side_effect = any(re.match(r"--(pre|output)(=|$)", w) for w in words)
         side_effect |= not all(w.isdigit() or w == "/dev/null" or is_temp(w, self.cwd) for w in writes)
         if not quiet or side_effect or len(self.asked) > found:

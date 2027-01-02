@@ -15,6 +15,7 @@ Claude への訂正と教訓は `~/.config/claude/lessons/`、勉強のノート
 | `personal/` | 私用の記録 | 非公開の GitHub |
 | `shared/` | どの PC でも使う判断基準と、実際に使って分かった技術のまとめ | 非公開の GitHub |
 
+`work/` か `personal/` が無い PC は、その記録を置かないと決めた PC なので、フォルダを作らず、保存できないと伝える。
 `records/<年>/` は1件1ファイルで、後から書き換えない。`topics/` は1テーマ1ページ、`principles/` は判断基準、`drafts/` は下書き。
 パスワード、トークン、認証情報はどこにも書かない。push 前の gitleaks は、平文のパスワードを見つけない。
 

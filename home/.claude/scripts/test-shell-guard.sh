@@ -186,7 +186,9 @@ expect pass "$REPO" 'gh repo create foo --private'
 expect pass "$REPO" 'gh secret list'
 
 # 移動先が分からないときは、一時フォルダの中と読まない
-expect deny "$REPO" "bash -c 'cd /tmp/a' && rm -rf src"
+expect ask "$REPO" "bash -c 'cd /tmp/a' && rm -rf src"
+expect deny "$REPO" "bash -c 'npm publish' && rm -rf src"
+expect deny "$REPO" "bash deploy.sh 'a b' && rm -rf src"
 expect ask "$REPO" 'x="$(cd /tmp/a && pwd)"; rm -rf src'
 expect ask "$REPO" 'ROOT=$(pwd); cd /tmp/w && ls; cd "$ROOT" && rm -rf out'
 expect ask "$REPO" 'cd /tmp/w && ls && cd "$OLDPWD" && rm -rf out'
@@ -263,7 +265,7 @@ expect ask "$REPO" 'rm -rf dist/../src'
 # Vault の確認(vault-guard.py)も、ほかの操作と分けさせる
 # 規約の無い PC でも同じ結果になるよう、仮のホームで動かす
 REAL_HOME="$HOME"
-export HOME="$WORK/home"
+export HOME="$WORK/.home"
 mkdir -p "$HOME/.claude/rules" && touch "$HOME/.claude/rules/vault.md"
 V="$HOME/vault"
 expect deny "$REPO" "git -C $V/shared push && npm publish"
@@ -275,6 +277,7 @@ expect pass "$REPO" "(o=\$(mktemp) && if codex exec -C $V \"見て\" < /dev/null
 expect ask "$REPO" "git -C $V/shared push --force"
 expect deny "$REPO" "git -C $V/shared push --force-with-lease && git -C $V/work push --force-with-lease"
 expect deny "$REPO" "for d in $V/shared $V/work; do git -C \"\$d\" push; done"
+expect pass "$REPO" "bash -lc 'gh issue comment 1 -F $V/inbox/a.md'"
 expect pass "$REPO" "for n in 1 2 3; do sleep 1; done; git -C $V/shared push"
 wait
 export HOME="$REAL_HOME"

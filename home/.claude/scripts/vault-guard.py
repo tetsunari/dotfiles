@@ -164,10 +164,11 @@ class Judge:
             words = words[1:]
         if words[:1] == ["for"]:
             values = words[3:]
+            self.candidates = max(self.candidates, len(values))
             self.variables.pop("".join(words[1:2]), None)
-            if values and not any("$" in v for v in values):
-                self.variables[words[1]] = values[min(self.pick, len(values) - 1)]
-                self.candidates = max(self.candidates, len(values))
+            value = values[min(self.pick, len(values) - 1)] if values else "$"
+            if "$" not in value:  # 中身の分からない候補は、分からない変数のままにする
+                self.variables[words[1]] = value
             words = []
         name = os.path.basename(words[0]).lower() if words else ""
         for index, word in enumerate(words):
@@ -196,7 +197,7 @@ class Judge:
         here = resolve(".", cwd)
         reads = name in READERS and not any(re.match(r"--(pre|output)(=|$)", w) for w in words)
         reads |= name == "gh" and words[1:2] in (["pr"], ["issue"]) and bool(GH_TEXT & set(words[2:3]))
-        posts = name == "gh" and any(re.match(r"-F|--(body-file|notes-file|input)(=|$)", w) or "$(" in w for w in words)
+        posts = name == "gh" and any(re.match(r"-F|--(body-file|notes-file|input|fill.*)(=|$)", w) or "$" in w for w in words)
         self.seen_post |= posts
         sends = not reads and not git and any(os.path.basename(w).lower() in SENDERS for w in words)
         self.seen_sender |= sends
@@ -268,10 +269,10 @@ def decide(data):
         if denied:
             return "deny", denied[0]
         seen_vault = any(judge.seen_vault for judge in judges)
-        names_vault = re.search(r"(~|\$HOME|\$\{HOME\}|%s)/vault\b(?!-)" % re.escape(HOME), command)
-        if judges[0].seen_sender and (seen_vault or names_vault):  # パイプと依頼文で渡す場合もあるので、全体で見る
+        names_vault = re.search(r"(~|\$HOME|\$\{HOME\}|%s)/vault\b(?!-)|\.\./vault\b(?!-)" % re.escape(HOME), command)
+        if any(judge.seen_sender for judge in judges) and (seen_vault or names_vault):  # パイプと依頼文で渡す場合もあるので、全体で見る
             return "ask", SEND
-        if judges[0].seen_post and seen_vault:
+        if any(judge.seen_post for judge in judges) and seen_vault:
             return "ask", POST
         asked = [reason for judge in judges for reason in judge.asked]
         return ("ask", asked[0]) if asked else None
