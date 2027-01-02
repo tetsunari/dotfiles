@@ -13,6 +13,7 @@ STUB="$WORK/claude-stub"
 cat > "$STUB" <<'EOF'
 #!/usr/bin/env bash
 echo called >> "$NUDGE_STATE_DIR/stub-calls"
+printf '%s\n' "$@" > "$NUDGE_STATE_DIR/stub-args"
 printf '%s' "${STUB_JUDGMENT:-NO}"
 EOF
 chmod +x "$STUB"
@@ -61,6 +62,32 @@ run_case "短くても訂正シグナルがあれば判定する" "そこ間違�
 run_case "短くても決定の語があれば判定する" "費用が安いA案にする" "了解した。" "called"
 run_case "短くても調査の依頼なら判定する" "料金を比較して" "比較した。" "called"
 
+echo "--- ユーザーの発言ではない行 ---"
+# $1=説明 $2=最後に足す行(JSON) $3=期待(called|skipped)
+run_extra_row() {
+  local state t actual
+  state=$(mktemp -d "$WORK/state.XXXXXX")
+  t=$(make_transcript "hookの挙動を調べて原因を特定し、修正方針をまとめてほしい" "調査して修正した。")
+  printf '%s\n' "$2" >>"$t"
+  jq -nc '{type:"assistant",message:{content:[{type:"text",text:"続きを終えた。"}]}}' >>"$t"
+  printf '%s' "{\"transcript_path\":\"$t\",\"stop_hook_active\":false}" |
+    NUDGE_STATE_DIR="$state" NUDGE_CLAUDE_BIN="$STUB" "$HOOK" >/dev/null 2>&1
+  for _ in $(seq 1 20); do [[ -f "$state/stub-args" ]] && break; sleep 0.05; done
+  [[ -f "$state/stub-calls" ]] && actual="called" || actual="skipped"
+  if [[ "$actual" == "$3" ]] && ! grep -qs "スキルの本文" "$state/stub-args"; then
+    echo "PASS: $1"; PASS=$((PASS+1))
+  else
+    echo "FAIL: $1 (expected=$3 actual=$actual)"; FAIL=$((FAIL+1))
+  fi
+}
+run_extra_row "スキルの本文は発言として扱わない" '{"type":"user","isMeta":true,"message":{"content":"スキルの本文。違う、間違いを直す手順を長く書いた文"}}' called
+run_extra_row "完了通知への返事は判定しない" '{"type":"user","message":{"content":"<task-notification>長い通知の文がここに入る。失敗と修正の話</task-notification>"}}' skipped
+run_extra_row "前に空白のある通知は判定しない" '{"type":"user","message":{"content":"\n<task-notification>長い通知の文がここに入る。失敗と修正の話</task-notification>"}}' skipped
+run_extra_row "別の Claude からの報告は判定しない" '{"type":"user","message":{"content":"Another Claude session sent a message: 失敗を直した。修正の内容は次のとおり"}}' skipped
+run_extra_row "サブエージェントの行は発言として扱わない" '{"type":"user","isSidechain":true,"message":{"content":"スキルの本文。違う、間違いを直す手順を長く書いた文"}}' called
+run_extra_row "isMeta の付いた圧縮の要約も判定しない" '{"type":"user","isMeta":true,"isCompactSummary":true,"message":{"content":"これまでの要約。違う、間違い、修正という語を含む長い文"}}' skipped
+run_extra_row "圧縮の要約は判定しない" '{"type":"user","isCompactSummary":true,"message":{"content":"これまでの要約。違う、間違い、修正という語を含む長い文"}}' skipped
+
 echo "--- 通常のターンは判定に回す ---"
 run_case "長い依頼は判定に回す" \
   "hookの挙動を調べて原因を特定し、修正方針をまとめてほしい" "調査して修正した。" "called"
@@ -72,12 +99,13 @@ touch "$WORK/vault.md"
 run_judgment() {
   local state
   state=$(mktemp -d "$WORK/state.XXXXXX")
-  printf '%s' "{\"transcript_path\":\"$T\",\"stop_hook_active\":false}" \
+  printf '%s' "{\"session_id\":\"s-1\",\"transcript_path\":\"$T\",\"stop_hook_active\":false}" \
     | NUDGE_STATE_DIR="$state" NUDGE_CLAUDE_BIN="$STUB" NUDGE_VAULT_RULES="$3" STUB_JUDGMENT="$2" "$HOOK" >/dev/null 2>&1
   # 依頼文のファイルは、判定が終わると消える
   for _ in $(seq 1 40); do [[ -f "$state/stub-calls" ]] && ! compgen -G "$state/nudge-prompt.*" >/dev/null && break; sleep 0.05; done
   local note=""
-  [[ -f "$state/remember-nudge.pending" ]] && note=$(cat "$state/remember-nudge.pending")
+  [[ -f "$state/remember-nudge.s-1.pending" ]] && note=$(cat "$state/remember-nudge.s-1.pending")
+  ARGS=$(cat "$state/stub-args")
   if [[ -n "$4" && "$note" == *"$4"* ]] || [[ -z "$4" && -z "$note" ]]; then
     echo "PASS: $1"; PASS=$((PASS+1))
   else
@@ -88,6 +116,12 @@ run_judgment "LESSON なら教訓の提案を促す" "LESSON" "$WORK/vault.md" "
 run_judgment "VAULT なら Vault への記録を促す" "VAULT" "$WORK/vault.md" "Vault に残す"
 run_judgment "Vault の規約が無い PC では、VAULT でも促さない" "VAULT" "$WORK/none.md" ""
 run_judgment "NO なら促さない" "NO" "$WORK/vault.md" ""
+
+if [[ "$ARGS" == *--no-session-persistence* ]]; then
+  echo "PASS: 判定の会話記録を残さない"; PASS=$((PASS+1))
+else
+  echo "FAIL: 判定の会話記録が残る"; FAIL=$((FAIL+1))
+fi
 
 echo "--- Stop hook 自体は即座に返る(非同期化の検証) ---"
 STATE=$(mktemp -d "$WORK/state.XXXXXX")

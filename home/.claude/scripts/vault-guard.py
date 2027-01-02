@@ -12,16 +12,18 @@ import shlex
 import sys
 
 HOME = os.path.realpath(os.path.expanduser("~"))
-VAULT = os.path.join(HOME, "vault").lower()  # macOS の標準のファイルシステムは大文字と小文字を区別しない
+VAULT = os.path.realpath(os.path.join(HOME, "vault")).lower()  # macOS の標準のファイルシステムは大文字と小文字を区別しない
 FOLDERS = ("inbox", "work", "personal", "shared")
 # 規約の無い PC(WSL2 と Windows)では、新しい構造への記録を始めさせない
 HAS_RULES = os.path.isfile(os.path.join(HOME, ".claude/rules/vault.md"))
 GUARDED = ("shared",) if HAS_RULES else FOLDERS
 
 OPERATORS = ";|&<>()`\n"
-READERS = {"rg", "grep", "ls", "cat", "head", "tail", "wc", "echo", "printf", "cd", "test", "["}
+READERS = {":", "rg", "grep", "ls", "cat", "head", "tail", "wc", "echo", "printf", "cd", "test", "[", "[[", "stat", "du", "tree", "eza", "bat"}
+GH_TEXT = {"create", "comment", "edit", "view", "list", "review", "diff", "checks", "status"}  # gh pr と gh issue
+READ_GIT = {"status", "log", "diff", "show", "fetch", "rev-parse", "rev-list", "ls-files"}
 WRAPPERS = {"command", "env", "exec", "nohup", "time", "builtin"}
-KEYWORDS = {"export", "if", "elif", "then", "else", "while", "until", "do", "!", "{"}
+KEYWORDS = {"export", "if", "elif", "then", "else", "while", "until", "do", "done", "fi", "!", "{", "}"}
 SHELLS = {"bash", "sh", "zsh", "eval"}
 SENDERS = {"agy", "codex", "run_agy.py"}
 
@@ -30,6 +32,7 @@ KEEP_CHECKS = "push 前の検査を外す操作は止めている。フックと
 WHOLE = "Vault 全体やフォルダごとの削除と移動は止めている。push していない記録と inbox は、GitHub に控えが無い"
 EDIT_SHARED = "shared は GitHub を通してほかの PC にも届く。社外秘と私事が無いことを差分で確かめる"
 PUSH_SHARED = "shared を GitHub に送る。送る差分に社外秘と私事が無いことを確かめる"
+POST = "Vault の中身を GitHub に載せる恐れがある。公開の範囲と、載せてよい内容かを確かめる"
 SEND = "Vault の中身は agy と codex に渡さない決まり。中身を渡さないことを確かめる"
 USE_EDIT = (
     "shared を変える恐れのある Bash は止めている。読むときは Read か rg、変えるときは Edit か Write、"
@@ -76,22 +79,44 @@ def split_words(command):
         return re.findall(r"[;|&<>()`\n]+|[^\s;|&<>()`]+", re.sub(r"[\"'\\]", "", command))
 
 
-RUNS_BODY = r"(?<![\w.-])(bash|sh|zsh|python3?|node|perl|ruby|agy|codex)(?![\w./-])"
+RUNS_BODY = r"(?<![\w.-])(bash|sh|zsh|python3?|node|perl|ruby)(?![\w./-])"
+JOINED_SHARED = r"""["']/?vault(["']\s*[/,+]\s*["']/?|/)shared\b"""  # Path.home() / "vault" / "shared" など
 
 
 def drop_heredocs(command, runs_body=RUNS_BODY):
-    """ファイルに書くだけの本文は、コマンドとして読まない。プログラムと外部に渡す本文は残す"""
+    """ファイルに書くだけの本文と、agy と codex への依頼文は、コマンドとして読まない"""
 
     def replace(match):
-        runs = re.search(runs_body, match.group(1))
-        return match.group(0) if runs else match.group(1)
+        first, quote = match.group(1), match.group(2)
+        if re.search(runs_body, first):
+            return match.group(0)
+        # 引用符の無い EOF の本文では、$() と ` が実行される
+        executed = [] if quote else re.findall(r"\$\([^()]*\)|`[^`]*`", match.group(0)[len(first) :])
+        return "\n: ".join([first, *executed])
 
     return re.sub(r"(?ms)^([^\n]*<<-?[ \t]*([\"']?)(\w+)\2[^\n]*)\n.*?^[ \t]*\3[ \t]*$", replace, command)
 
 
+def drop_comments(command):
+    """コメントは実行されない。引用符の中の # は残す"""
+    return re.sub(r"(?m)(\"(?:\\.|[^\"\\])*\"|'[^']*')|(?:^|(?<=\s))#[^\n]*", lambda m: m.group(1) or "", command)
+
+
+def reads_git(words):
+    """読むだけの git の操作か。words はサブコマンド以降の語"""
+    git, args = (words[0], words[1:]) if words else ("", [])
+    if git == "branch":
+        return set(args) <= {"--show-current", "-a", "-r", "-v", "-vv"}
+    if git == "remote":
+        return args in ([], ["-v"]) or args[0] == "get-url"
+    return git in READ_GIT and not (git == "fetch" and any(":" in a for a in args))
+
+
 class Judge:
-    def __init__(self, cwd):
+    def __init__(self, cwd, pick=0):
         self.cwd = cwd
+        self.pick = pick  # for の変数を、何番目の候補として判定するか
+        self.candidates = 1
         self.variables = {"HOME": HOME}
         self.denied = []
         self.asked = []
@@ -99,6 +124,7 @@ class Judge:
         self.seen_xargs = False
         self.seen_vault = False
         self.seen_sender = False
+        self.seen_post = False
 
     def run(self, command):
         words, writes, operator, outer = [], [], "", []
@@ -136,6 +162,14 @@ class Judge:
             if equal:
                 self.variables[name] = value
             words = words[1:]
+        if words[:1] == ["for"]:
+            values = words[3:]
+            self.candidates = max(self.candidates, len(values))
+            self.variables.pop("".join(words[1:2]), None)
+            value = values[min(self.pick, len(values) - 1)] if values else "$"
+            if "$" not in value:  # 中身の分からない候補は、分からない変数のままにする
+                self.variables[words[1]] = value
+            words = []
         name = os.path.basename(words[0]).lower() if words else ""
         for index, word in enumerate(words):
             if "$(" in word or "`" in word or (name in SHELLS and index and re.search(r"\s", word)):
@@ -162,6 +196,9 @@ class Judge:
         git = rest[0] if rest else ""
         here = resolve(".", cwd)
         reads = name in READERS and not any(re.match(r"--(pre|output)(=|$)", w) for w in words)
+        reads |= name == "gh" and words[1:2] in (["pr"], ["issue"]) and bool(GH_TEXT & set(words[2:3]))
+        posts = name == "gh" and any(re.match(r"-F|--(body-file|notes-file|input|fill.*)(=|$)", w) or "$" in w for w in words)
+        self.seen_post |= posts
         sends = not reads and not git and any(os.path.basename(w).lower() in SENDERS for w in words)
         self.seen_sender |= sends
         # 先頭の単語も、パスなら見る(Vault の中のスクリプトや、プログラムの本文に書かれたパス)
@@ -177,9 +214,8 @@ class Judge:
 
         text = " ".join(words).lower()
         touches_git = any(in_vault(p) and re.search(r"/\.git(/hooks|/config|$)", p) for p in arguments)
-        if "core.hookspath" in text or (git == "push" and "--no-verify" in words) or any("/.git/" in p for p in targets if in_vault(p)):
-            self.denied.append(KEEP_CHECKS)
-        elif touches_git and not reads and not git:
+        skips_checks = "core.hookspath" in text or (git == "push" and "--no-verify" in words)
+        if skips_checks or any("/.git/" in p for p in targets if in_vault(p)) or (touches_git and not reads and not git):
             self.denied.append(KEEP_CHECKS)
 
         operands = [w for w in words[1:] if not w.startswith("-")]
@@ -194,12 +230,11 @@ class Judge:
         self.seen_xargs |= name == "xargs"
         if any(is_guarded(p) for p in targets) or (self.seen_xargs and self.seen_guarded):
             self.denied.append(USE_EDIT if HAS_RULES else NO_RULES)
-        elif guarded and words and not reads and not sends:
-            self.judge_guarded(git, words)
+        elif guarded and words and not reads and not sends and not posts:
+            self.judge_guarded(git, rest)
 
     def judge_guarded(self, git, words):
-        writes_file = any(re.match(r"--output(=|$)", w) for w in words)
-        if git in ("status", "log", "diff", "show") and not writes_file:
+        if reads_git(words) and not any(re.match(r"--output(=|$)", w) for w in words):
             return
         if not HAS_RULES:
             self.denied.append(NO_RULES)
@@ -209,19 +244,38 @@ class Judge:
             self.denied.append(USE_EDIT)
 
 
+def judge_all(judge_class, cwd, run):
+    """for の変数の候補を1つずつ当てはめ、全部の判定を返す"""
+    judges = [judge_class(cwd)]
+    run(judges[0])
+    for pick in range(1, judges[0].candidates):
+        judges.append(judge_class(cwd, pick))
+        run(judges[-1])
+    return judges
+
+
 def decide(data):
     tool, cwd = data["tool_name"], data.get("cwd") or "/"
     if tool == "Bash":
         command = data["tool_input"]["command"]
-        if "vault" not in (command + cwd).lower():
+        if "vault" not in (command + cwd).lower() and VAULT not in (command + resolve(cwd, "/")).lower():
             return None
-        judge = Judge(cwd)
-        judge.run(drop_heredocs(command.replace("\\\n", " ")))
-        if judge.denied:
-            return "deny", judge.denied[0]
-        if judge.seen_vault and judge.seen_sender:  # パイプで渡す場合もあるので、コマンド全体で見る
+        text = drop_comments(drop_heredocs(command.replace("\\\n", " ")))
+        # 2>&1 の 1 を、ファイルと読まない
+        judges = judge_all(Judge, cwd, lambda judge: judge.run(re.sub(r"\d?>&\d", "", text)))
+        denied = [reason for judge in judges for reason in judge.denied]
+        if re.search(RUNS_BODY, command) and re.search(JOINED_SHARED, text):
+            denied.append(USE_EDIT if HAS_RULES else NO_RULES)
+        if denied:
+            return "deny", denied[0]
+        seen_vault = any(judge.seen_vault for judge in judges)
+        names_vault = re.search(r"(~|\$HOME|\$\{HOME\}|%s)/vault\b(?!-)|\.\./vault\b(?!-)" % re.escape(HOME), command)
+        if any(judge.seen_sender for judge in judges) and (seen_vault or names_vault):  # パイプと依頼文で渡す場合もあるので、全体で見る
             return "ask", SEND
-        return ("ask", judge.asked[0]) if judge.asked else None
+        if any(judge.seen_post for judge in judges) and seen_vault:
+            return "ask", POST
+        asked = [reason for judge in judges for reason in judge.asked]
+        return ("ask", asked[0]) if asked else None
     if tool in ("Edit", "Write"):
         path = resolve(data["tool_input"]["file_path"], cwd)
         if in_vault(path) and "/.git/" in path:

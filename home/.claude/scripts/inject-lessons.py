@@ -26,7 +26,6 @@ from lessons_cache import resolve_lessons_dir
 # ディレクトリは環境変数で差し替え可能にする(test-inject-lessons.sh が fixture を渡す)
 LESSONS_DIR = Path(os.environ.get("INJECT_LESSONS_DIR") or Path.home() / ".config/claude/lessons")
 STATE_DIR = Path(os.environ.get("INJECT_STATE_DIR") or Path.home() / ".claude/state")
-PENDING = STATE_DIR / "remember-nudge.pending"
 LOG_FILE = STATE_DIR / "inject-lessons.log"
 
 MAX_SECTIONS = 3
@@ -56,7 +55,7 @@ STOP_WORDS = frozenset({
 # 語が1000超になると数百msかかるため上限を設ける。文字数の多い語ほど具体的で
 # 弁別力が高いので、長い順に採用する。
 MAX_TOKENS = 120
-PENDING_MAX_AGE_SEC = 900  # これより古い判定結果は陳腐化しているとみなし破棄する
+PENDING_MAX_AGE_SEC = 86400  # 会話ごとに分けてあるので、1日は待つ。終わった会話の分は、これを過ぎたら消す
 
 # 「続けて」「y」のような短い入力では語が拾えないため、直前の assistant の発言と
 # ツール呼び出しも材料にする。ただし今回の入力より弱い手掛かりなので重みを下げる。
@@ -267,15 +266,21 @@ def render_index(sections):
     )
 
 
-def take_pending():
-    """remember-nudge.sh がバックグラウンドで書いた判定結果を回収する(読んだら消す)。"""
+def take_pending(session_id):
+    """remember-nudge.sh がバックグラウンドで書いた、この会話の判定結果を回収する(読んだら消す)。"""
+    for old in STATE_DIR.glob("remember-nudge*.pending"):
+        try:
+            if time.time() - old.stat().st_mtime > PENDING_MAX_AGE_SEC:
+                old.unlink()
+        except FileNotFoundError:  # 別の会話が先に回収した
+            pass
     try:
-        if not PENDING.is_file():
+        pending = STATE_DIR / f"remember-nudge.{session_id}.pending"
+        if not pending.is_file():
             return ""
-        age = time.time() - PENDING.stat().st_mtime
-        text = PENDING.read_text(encoding="utf-8").strip()
-        PENDING.unlink()
-        return text if age <= PENDING_MAX_AGE_SEC else ""
+        text = pending.read_text(encoding="utf-8").strip()
+        pending.unlink()
+        return text
     except OSError as exc:
         log_error(exc)
         return ""
@@ -455,7 +460,7 @@ def main():
         return  # pending も次の実入力まで残す
 
     parts = []
-    pending = take_pending()
+    pending = take_pending(payload.get("session_id") or "none")
     if pending:
         parts.append(f"【前ターンの /remember 判定結果】\n{pending}")
     context = build_context(prompt, payload.get("transcript_path"))

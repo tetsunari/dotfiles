@@ -142,7 +142,55 @@ expect_bash deny /tmp 'git -C ~/vault/personal config core.hooksPath /dev/null'
 expect_bash deny "$V/work" 'rm .git/hooks/pre-push'
 expect_bash deny /tmp 'git -c core.hooksPath=/dev/null -C ~/vault/personal push'
 
+# 読むだけの書き方は止めない
+expect_bash pass /tmp 'for d in ~/vault/work ~/vault/shared; do git -C "$d" status --short; done'
+expect_bash pass "$V" 'for d in work personal shared; do git -C $d log -1; done'
+expect_bash pass "$V" $'# shared を読む\nrg summary: shared'
+expect_bash pass /tmp 'cd ~/vault/shared && git status 2>&1 | head -5'
+expect_bash pass /tmp 'git -C ~/vault/shared fetch -q && git -C ~/vault/shared rev-parse --abbrev-ref HEAD'
+expect_bash pass /tmp 'git -C ~/vault/shared branch --show-current; git -C ~/vault/shared remote -v'
+expect_bash pass /tmp 'gh pr create --title a --body "~/vault/shared の説明を足す"'
+expect_bash pass /tmp 'stat ~/vault/shared/a.md; [[ -d ~/vault/shared ]]'
+expect_bash deny /tmp 'for d in ~/vault/shared ~/vault/work; do rm "$d/a.md"; done'
+expect_bash deny /tmp 'for r in shared work; do touch ~/vault/$r/a.md; done'
+expect_bash deny "$V/work" 'for r in shared work; do touch ~/vault/$r/a.md; done'
+expect_bash deny "$V/work" 'for r in shared/topics work; do touch ~/vault/$r/a.md; done'
+expect_bash deny /tmp 'for d in ~/vault/work ~/vault/personal; do rm -rf "$d"; done'
+expect_bash deny /tmp 'git -C ~/vault/shared branch -D main'
+expect_bash deny /tmp 'git -C ~/vault/shared remote set-url origin x'
+expect_bash deny /tmp 'echo "a # b" > ~/vault/shared/a.md'
+
+# for の変数は、候補を全部試す
+expect_bash deny /tmp 'for d in ~/vault/shared /tmp/shared; do rm -rf "$d"; done'
+expect_bash deny /tmp 'for d in /tmp/a ~/vault/work /tmp/b; do rm -rf "$d"; done'
+expect_bash deny /tmp 'for f in ~/vault/shared/topics/*.md; do sed -i "" s/a/b/ "$f"; done'
+expect_bash ask /tmp 'for d in ~/vault/shared ~/vault/work; do git -C "$d" push; done'
+expect_bash pass /tmp 'for d in work personal; do touch ~/vault/$d/records/a.md; done'
+expect_bash deny /tmp 'for d in $(ls ~/vault); do touch ~/vault/$d/a.md; done'
+
+expect_bash deny /tmp 'git -C ~/vault/shared remote -v remove origin'
+expect_bash deny /tmp 'git -C ~/vault/shared fetch origin main:backup'
+
+# GitHub の PR と Issue に、Vault の中身を載せる
+expect_bash ask /tmp 'gh pr create --title a --body-file ~/vault/shared/a.md'
+expect_bash ask /tmp 'gh issue comment 1 -F ~/vault/inbox/a.md'
+expect_bash ask /tmp 'cat ~/vault/inbox/a.md | gh issue comment 1 -F -'
+expect_bash ask /tmp 'gh issue comment 1 --body "$(cat ~/vault/work/a.md)"'
+expect_bash deny /tmp 'cd ~/vault/shared && gh issue develop 1 --checkout'
+expect_bash pass /tmp $'cat > /tmp/b.md <<\'EOF\'\n~/vault/shared の説明\nEOF\ngh pr create --title a --body-file /tmp/b.md'
+
+# プログラムの中で組み立てたパス
+expect_bash deny /tmp "python3 - <<'X'
+from pathlib import Path
+(Path.home() / \"vault\" / \"shared\" / \"a.md\").write_text('x')
+X"
+expect_bash deny /tmp "python3 -c \"import os; open(os.path.join(os.environ['HOME'], 'vault/shared/a.md'), 'w')\""
+expect_bash deny /tmp "node -e \"fs.writeFileSync(os.homedir() + '/vault/shared/a.md', 'x')\""
+expect_bash pass /tmp "python3 -c \"print('vault', 'work')\""
+
 # agy と codex
+expect_bash ask /tmp $'codex exec -s read-only "$(command cat <<\'EOF\'\n- ~/vault/shared の置き方を相談したい。git push はしない\nEOF\n)" < /dev/null'
+expect_bash pass /tmp $'codex exec -s read-only "$(command cat <<\'EOF\'\nvault-guard.py を見て\nEOF\n)" < /dev/null'
 expect_bash ask /tmp 'codex exec -s read-only -C ~/vault "見て"'
 expect_bash ask "$V/work" 'agy --model x -p "見て"'
 expect_bash ask /tmp 'cd ~/vault && codex'
@@ -182,6 +230,30 @@ expect_bash deny /tmp 'git -C ~/vault/shared push'
 expect_bash pass /tmp 'rg a ~/vault/work'
 expect_bash pass "$V" 'echo x > MTG/a.md'
 touch "$TEST_HOME/.claude/rules/vault.md"
+
+# 候補の一部だけが分からない for
+expect_bash deny /tmp 'for d in "$PWD" ~/vault/shared; do rm -f "$d/.DS_Store"; done'
+expect_bash deny /tmp 'for d in ~/vault/shared "$PWD"; do rm -f "$d/.DS_Store"; done'
+expect_bash ask /tmp 'for c in gemini codex; do $c exec "見て" < ~/vault/work/a.md; done'
+
+expect_bash ask "$TEST_HOME/dotfiles" $'codex exec -s read-only - <<\'EOF\'\n../vault/work/a.md を読んで要約して\nEOF'
+expect_bash ask /tmp 'cd ~/vault/shared && gh pr create --fill'
+expect_bash ask /tmp $'body=$(cat ~/vault/inbox/a.md)\ngh issue comment 1 --body "$body"'
+
+# 引用符の無い EOF の本文では、$() が実行される
+expect_bash ask "$TEST_HOME/project" $'codex exec - <<EOF\n$(cat ../vault/work/a.md)\nEOF'
+expect_bash ask /tmp $'codex exec - <<EOF\n見て $(cat "$HOME"/vault/work/a.md)\nEOF'
+expect_bash deny /tmp $'cat > /tmp/a <<EOF\n$(rm -rf ~/vault/shared/topics)\nEOF'
+
+# Vault が別の場所へのリンクでも判定する
+LINKED="$TEST_HOME/linked"
+mkdir -p "$LINKED/.claude/rules" "$LINKED/documents/shared"
+touch "$LINKED/.claude/rules/vault.md"
+ln -s "$LINKED/documents" "$LINKED/vault"
+TEST_HOME="$LINKED" expect_bash deny /tmp 'echo x > ~/vault/shared/a.md'
+TEST_HOME="$LINKED" expect_bash ask /tmp 'git -C ~/vault/shared push'
+TEST_HOME="$LINKED" expect_bash ask "$LINKED/documents/shared" 'git push'
+TEST_HOME="$LINKED" expect_bash deny "$LINKED/documents/shared" 'echo x > a.md'
 
 # 対象外のツールと、解釈できない入力
 check "Read" pass "$(decide '{"tool_name":"Read","tool_input":{"file_path":"/tmp/a"}}')"
