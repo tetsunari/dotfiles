@@ -4,6 +4,8 @@
 対象は、一時フォルダの外の再帰的な削除、Git の履歴や未コミットの変更を消す操作、GitHub の設定の変更、
 curl と wget での送信。ルートとホームの削除は Claude Code 自身が止めるので、ここでは扱わない。
 うっかりを防ぐための物で、スクリプトの中の操作と、ここに無い道具(scp、各言語の HTTP など)は見つけられない。
+cd は成功する前提で、移動先を決める。
+確認を出すと、コマンド全体が auto モードの判定を通らない。ほかの操作と混ざっているときは、止めて分けさせる。
 コマンドの読み取りは vault-guard.py の物を使う。
 """
 import importlib.util
@@ -12,7 +14,7 @@ import os
 import re
 import sys
 import tempfile
-from itertools import takewhile
+from itertools import dropwhile, takewhile
 from urllib.parse import urlsplit
 
 spec = importlib.util.spec_from_file_location("vault_guard", os.path.join(os.path.dirname(os.path.realpath(__file__)), "vault-guard.py"))
@@ -21,16 +23,28 @@ spec.loader.exec_module(vault_guard)
 
 TEMP = {os.path.realpath(p).lower() for p in ("/tmp", "/var/tmp", tempfile.gettempdir())}
 GITHUB_CHANGES = {
-    *("repo delete", "repo edit", "repo archive", "repo rename"),
-    *("gist create", "release create", "release edit", "release delete"),
+    *("repo delete", "repo edit", "repo archive", "repo rename", "repo deploy-key"),
+    *("gist create", "release create", "release edit", "release delete", "release upload"),
+    *("secret set", "secret delete", "variable set", "variable delete", "workflow run"),
 }
+REBUILT = {"node_modules", "dist", "coverage", ".next", ".turbo", "__pycache__", ".pytest_cache", ".mypy_cache"}
+# 確認の要る操作と同じコマンドにあってもよい物。読み取りと、場所の準備だけ
+QUIET = vault_guard.READERS | {"", "pushd", "popd", "pwd", "true", "sleep", "date", "basename", "dirname", "mktemp", "mkdir", "touch"}
+QUIET |= {"for", "done", "fi", "}"}
+QUIET_GIT = {"status", "log", "diff", "show", "rev-parse", "rev-list", "ls-files"}
+RUNS_BODY = r"(?:^|[;|&(])\s*(?:\S*/)?(?:bash|sh|zsh)\b"
 LOCAL = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
-REMOVE = "一時フォルダの外をフォルダごと消す。ゴミ箱に入らず、元に戻せない。消す場所と、要る物が無いことを確かめる"
+REMOVE = "一時フォルダの外をまとめて消す。ゴミ箱に入らず、元に戻せない。消す場所と、要る物が無いことを確かめる"
 REWRITE = "GitHub の履歴かブランチを、上書きするか消す。ほかの PC や人の変更が消えないことを確かめる"
 DISCARD = "コミットしていない変更を捨てる。元に戻せない。残したい変更が無いことを確かめる"
 GITHUB = "GitHub の設定を変えるか、内容を公開する。対象と、公開の範囲を確かめる"
 SEND = "データを外部に送る。送る先と、送る内容に秘密や個人情報が無いことを確かめる"
+WHOLE_COMMAND = "Yes と答えると、auto モードの判定を通らずに実行される"
+SPLIT = (
+    "人の確認が要る操作が、ほかの操作と同じコマンドに入っている。確認が要る操作だけを1つのコマンドで実行し、"
+    "ほかの操作は別のコマンドに分ける。確認が要る理由："
+)
 
 
 def in_temp(path):
@@ -77,28 +91,60 @@ def is_local(words):
     return bool(hosts) and all(h in LOCAL for h in hosts)
 
 
+def discards(git, args):
+    """コミットしていない変更を捨てる git の操作か"""
+    if git == "restore":
+        return not has_flag(args, "S", "--staged") or has_flag(args, "W", "--worktree")
+    return (
+        (git == "reset" and "--hard" in args)
+        or (git == "clean" and has_flag(args, "f", "--force"))
+        or (git == "checkout" and (has_flag(args, "f", "--force") or {"--", "."} & set(args)))
+        or (git == "switch" and has_flag(args, "f", "--force", "--discard-changes"))
+        or (git == "stash" and args[:1] in (["drop"], ["clear"]))
+        or (git == "worktree" and args[:1] == ["remove"] and has_flag(args, "f", "--force"))
+    )
+
+
+def is_temp(path, cwd):
+    """移動先や変数の中身が分からない場所は、一時フォルダと読まない"""
+    full = path if path.startswith(("/", "~")) else os.path.join(cwd, path)
+    return not re.search(r"[$`]", full) and in_temp(vault_guard.resolve(full, "/"))
+
+
 class Judge(vault_guard.Judge):
+    mixed = False
+
     def segment(self, words, writes):
+        found = len(self.asked)
+        if words and words[0] in ("timeout", "nice"):
+            words = list(dropwhile(lambda w: re.match(r"-|[\d.]+[smhd]?$", w), words[1:]))
         name, words = self.enter(words)
+        self.judge(name, words)
+        git = (self.git_command(words)[1] or [""])[0] if name == "git" else ""
+        quiet = name in QUIET or git in QUIET_GIT or (git == "branch" and "--show-current" in words)
+        self.mixed |= not quiet and len(self.asked) == found
+
+    def judge(self, name, words):
         args = words[1:]
-        if name == "xargs" and "rm" in map(os.path.basename, args) and has_flag(args, "rR", "--recursive"):
-            self.asked.append(REMOVE)
+        if name == "xargs":
+            if has_flag(list(dropwhile(lambda w: os.path.basename(w) != "rm", args)), "rR", "--recursive"):
+                self.asked.append(REMOVE)
         elif name == "rm" and has_flag(args, "rR", "--recursive"):
             self.judge_removal([w for w in args if not w.startswith("-")])
         elif name == "find" and ("-delete" in args or ({"-exec", "-execdir"} & set(args) and "rm" in args)):
             self.judge_removal(list(takewhile(lambda w: not w.startswith("-"), args)) or ["."])
         elif name == "git":
-            self.judge_git(self.git_command(words)[1])
+            self.judge_git(*self.git_command(words))
         elif name == "gh":
             self.judge_gh(args)
         elif name in ("curl", "wget") and sends_data(name, args) and not is_local(args):
             self.asked.append(SEND)
 
     def judge_removal(self, targets):
-        if any("$" in t or "`" in t or not in_temp(vault_guard.resolve(t, self.cwd)) for t in targets):
+        if not all(os.path.basename(t.rstrip("/")) in REBUILT or is_temp(t, self.cwd) for t in targets):
             self.asked.append(REMOVE)
 
-    def judge_git(self, words):
+    def judge_git(self, cwd, words):
         git, args = (words[0], words[1:]) if words else ("", [])
         if has_flag(args, "n", "--dry-run") and git in ("push", "clean"):
             return
@@ -106,7 +152,7 @@ class Judge(vault_guard.Judge):
             forced = has_flag(args, "fd", "--force", "--force-with-lease", "--delete", "--mirror", "--prune")
             if forced or any(re.match(r"[+:]", a) for a in args):
                 self.asked.append(REWRITE)
-        elif (git == "reset" and "--hard" in args) or (git == "clean" and has_flag(args, "f", "--force")):
+        elif discards(git, args) and not is_temp(".", cwd):
             self.asked.append(DISCARD)
 
     def judge_gh(self, args):
@@ -115,17 +161,23 @@ class Judge(vault_guard.Judge):
         if args[:1] == ["api"]:
             options = read_options(args[1:], "XfFHpqt")
             method = options.get("X") or options.get("method")
-            fields = {"f", "F", "field", "raw-field", "input"} & set(options) and "graphql" not in args
+            fields = {"f", "F", "field", "raw-field", "input"} & set(options)
             changes = method.upper() != "GET" if method else fields  # 項目を付けると POST になる
+            if "graphql" in args:
+                changes = any(re.search(r"\bmutation\b", a) for a in args)
         else:
-            changes = " ".join(args[:2]) in GITHUB_CHANGES
+            action = " ".join(args[:2])
+            changes = action in GITHUB_CHANGES or (action == "repo create" and "--public" in args)
+            changes = changes or (action == "repo sync" and "--force" in args)
         if changes:
             self.asked.append(GITHUB)
 
 
 def decide(data):
-    command = vault_guard.drop_heredocs(data["tool_input"]["command"].replace("\\\n", " "))
-    command = re.sub(r'"?\$\(mktemp(?: -d)?\)"?', "/tmp/mktemp", command)
+    command = vault_guard.drop_heredocs(data["tool_input"]["command"].replace("\\\n", " "), RUNS_BODY)
+    # 一重引用符の中の $() と ` は実行されない
+    command = re.sub(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", lambda m: m.group(0) if m.group(0)[0] == '"' else re.sub(r"`|\$\(", "", m.group(0)), command)
+    command = re.sub(r'"?\$\(mktemp(?: -d| -t [\w.-]+| /tmp/[\w.-]+)*\)"?', "/tmp/mktemp", command).replace("${TMPDIR:-/tmp}", "/tmp")
     command = re.sub(r"(?<=\s)\d(?=[<>])", "", command)  # 2>/dev/null の 2 を、消す対象と読まない
     inner = []
     while match := re.search(r"\$\(([^()]*)\)", command):  # $() の中は別のコマンドとして、あとで読む
@@ -135,20 +187,23 @@ def decide(data):
     judge.variables["TMPDIR"] = tempfile.gettempdir()
     for part in [command] + inner:
         judge.run(part)
-    return judge.asked
+    reasons = " / ".join(dict.fromkeys(judge.asked))
+    if not reasons:
+        return None
+    return ("deny", SPLIT + reasons) if judge.mixed else ("ask", f"{reasons}。{WHOLE_COMMAND}")
 
 
 def main():
     try:
-        reasons = decide(json.load(sys.stdin))
+        decision = decide(json.load(sys.stdin))
     except Exception as error:  # 素通しにすると、確認せずに実行されるため、判定できないときは止める
         print(f"[shell-guard] 判定できないため止めた: {type(error).__name__}", file=sys.stderr)
         sys.exit(2)
-    if reasons:
+    if decision:
         output = {
             "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": "[shell-guard] " + " / ".join(dict.fromkeys(reasons)),
+            "permissionDecision": decision[0],
+            "permissionDecisionReason": "[shell-guard] " + decision[1],
         }
         print(json.dumps({"hookSpecificOutput": output}, ensure_ascii=False))
 

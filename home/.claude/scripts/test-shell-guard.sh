@@ -128,6 +128,75 @@ expect pass "$REPO" 'curl -X POST -d a=1 http://localhost:3000/api'
 expect pass "$REPO" 'curl -d a=1 127.0.0.1:8080/x'
 expect pass "$REPO" 'wget -q https://example.com/a.zip'
 
+# 確認の要る操作は、ほかの操作と分けて実行させる(確認を出すと、コマンド全体が auto モードの判定を通らないため)
+expect deny "$REPO" 'rm -rf src && scp -r a host:/tmp/x'
+expect deny "$REPO" 'rm -rf src; npm publish'
+expect deny "$REPO" 'git push --force-with-lease && python3 deploy.py --prod'
+expect deny "$REPO" 'git push --force && timeout 5 npm publish'
+expect deny "$REPO" 'npm publish "$(git push --force)"'
+expect ask "$REPO" '[ -d src ] && rm -rf src && echo done'
+expect ask "$REPO" 'cd src && rm -rf a && ls'
+expect ask "$REPO" 'rm -rf a; rm -rf b'
+expect ask "$REPO" 'for d in a b; do rm -rf $d; done; echo done'
+
+# 未コミットの変更を捨てる
+expect ask "$REPO" 'git checkout -- .'
+expect ask "$REPO" 'git checkout .'
+expect ask "$REPO" 'git checkout -f main'
+expect ask "$REPO" 'git restore .'
+expect ask "$REPO" 'git restore --staged --worktree a.txt'
+expect ask "$REPO" 'git switch --discard-changes main'
+expect ask "$REPO" 'git stash drop'
+expect ask "$REPO" 'git stash clear'
+expect ask "$REPO" 'git worktree remove --force ../wt'
+expect pass "$REPO" 'git restore --staged .'
+expect pass "$REPO" 'git checkout main'
+expect pass "$REPO" 'git checkout -b feature'
+expect pass "$REPO" 'git stash'
+expect pass "$REPO" 'git worktree remove ../wt'
+expect pass /tmp/work 'git reset --hard HEAD'
+expect pass "$REPO" 'git -C /tmp/work clean -fdx'
+expect pass "$REPO" 'cd "$(mktemp -d)" && git init -q && git reset --hard'
+expect ask /tmp/work 'git -C ~/project reset --hard'
+
+# GitHub の公開と設定
+expect ask "$REPO" 'gh repo create foo --public --source=. --push'
+expect ask "$REPO" 'gh repo sync --force'
+expect ask "$REPO" 'gh secret set TOKEN --body x'
+expect ask "$REPO" 'gh release upload v1 a.zip'
+expect ask "$REPO" "gh api graphql -f query='mutation { deleteRef }'"
+expect pass "$REPO" 'gh repo create foo --private'
+expect pass "$REPO" 'gh secret list'
+
+# 移動先が分からないときは、一時フォルダの中と読まない
+expect ask "$REPO" 'ROOT=$(pwd); cd /tmp/w && ls; cd "$ROOT" && rm -rf out'
+expect ask "$REPO" 'cd /tmp/w && ls && cd "$OLDPWD" && rm -rf out'
+expect ask /tmp/work 'cd "$(git rev-parse --show-toplevel)" && rm -rf src'
+expect pass "$REPO" 'cd "$X" && rm -rf /tmp/a/b'
+
+# 文章の中のコマンド名では、確認を出さない
+expect pass "$REPO" $'codex exec -s read-only "$(command cat <<\'EOF\'\n- `git push --force` の前に確認を出す\nEOF\n)" < /dev/null'
+expect pass "$REPO" $'gh pr create --title "bash のフックを足す" --body "$(cat <<\'EOF\'\n- `rm -rf src` の前に確認する\nEOF\n)"'
+expect pass "$REPO" $'gh pr create --title "python の更新" --body "$(cat <<\'EOF\'\ncurl -X POST https://example.com で試した\nEOF\n)"'
+expect pass "$REPO" $'git commit -m \'fix: `git push --force` の前に確認する\''
+expect pass "$REPO" "echo '\$(rm -rf src)'"
+expect deny "$REPO" $'bash <<\'EOF\'\nrm -rf src\nEOF'
+expect deny "$REPO" $'cat <<\'EOF\' | sh\nrm -rf src\nEOF'
+expect ask "$REPO" "bash -c 'rm -rf src'"
+
+# 日常の後片付けでは、確認を出さない
+expect pass "$REPO" 'ls | xargs -r rm -f'
+expect pass "$REPO" 'rm -rf node_modules ./packages/a/dist .next'
+expect ask "$REPO" 'rm -rf node_modules src'
+expect pass "$REPO" 'd=$(mktemp -d -t foo); rm -rf "$d"'
+expect pass "$REPO" 'd=$(mktemp -d /tmp/foo.XXXXXX); rm -rf "$d"'
+expect ask "$REPO" 'd=$(mktemp -d ~/foo.XXXXXX); rm -rf "$d"'
+expect pass "$REPO" 'rm -rf "${TMPDIR:-/tmp}/foo"'
+
+# 前置きのコマンドが付いても判定する
+expect ask "$REPO" 'timeout 60 rm -rf src'
+expect ask "$REPO" 'timeout -k 5 60 curl -X POST https://example.com'
+
 # 読み取れない書き方でも、確認が出る
 expect ask "$REPO" "rm -rf src '閉じない引用符"
 wait

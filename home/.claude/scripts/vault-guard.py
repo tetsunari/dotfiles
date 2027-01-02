@@ -76,11 +76,14 @@ def split_words(command):
         return re.findall(r"[;|&<>()`\n]+|[^\s;|&<>()`]+", re.sub(r"[\"'\\]", "", command))
 
 
-def drop_heredocs(command):
+RUNS_BODY = r"(?<![\w.-])(bash|sh|zsh|python3?|node|perl|ruby|agy|codex)(?![\w./-])"
+
+
+def drop_heredocs(command, runs_body=RUNS_BODY):
     """ファイルに書くだけの本文は、コマンドとして読まない。プログラムと外部に渡す本文は残す"""
 
     def replace(match):
-        runs = re.search(r"(?<![\w.-])(bash|sh|zsh|python3?|node|perl|ruby|agy|codex)(?![\w./-])", match.group(1))
+        runs = re.search(runs_body, match.group(1))
         return match.group(0) if runs else match.group(1)
 
     return re.sub(r"(?ms)^([^\n]*<<-?[ \t]*([\"']?)(\w+)\2[^\n]*)\n.*?^[ \t]*\3[ \t]*$", replace, command)
@@ -144,8 +147,10 @@ class Judge:
             target = [w for w in words[1:] if not w.startswith("-")]
             self.cwd = os.path.join(self.cwd, os.path.expanduser(target[0]) if target else HOME)
             words = []
-        elif name == "popd" and self.pushed:
-            self.cwd = self.pushed.pop()
+        elif name == "popd":
+            if self.pushed and "-n" not in words:
+                self.cwd = self.pushed.pop()
+            words = []
         return name, words
 
     def git_command(self, words):

@@ -49,6 +49,9 @@ expect_bash() { # 期待 cwd コマンド
 # popd で戻ったあとの場所で判定する
 expect_bash deny "$V" 'pushd /tmp && popd && rm -rf work'
 
+expect_bash pass "$V/shared" 'pushd /tmp >/dev/null && ls && popd >/dev/null'
+expect_bash deny "$V" 'pushd shared && popd -n && echo x > a.md'
+
 # ファイルの編集
 expect_file ask "$V/shared/topics/a.md"
 expect_file ask "$V/Shared/topics/a.md"
