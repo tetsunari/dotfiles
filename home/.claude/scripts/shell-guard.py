@@ -12,14 +12,18 @@ import os
 import re
 import sys
 import tempfile
+from itertools import takewhile
 from urllib.parse import urlsplit
 
-sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("vault_guard", os.path.join(os.path.dirname(os.path.realpath(__file__)), "vault-guard.py"))
 vault_guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vault_guard)
 
 TEMP = {os.path.realpath(p).lower() for p in ("/tmp", "/var/tmp", tempfile.gettempdir())}
+GITHUB_CHANGES = {
+    *("repo delete", "repo edit", "repo archive", "repo rename"),
+    *("gist create", "release create", "release edit", "release delete"),
+}
 LOCAL = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
 REMOVE = "一時フォルダの外をフォルダごと消す。ゴミ箱に入らず、元に戻せない。消す場所と、要る物が無いことを確かめる"
@@ -82,12 +86,7 @@ class Judge(vault_guard.Judge):
         elif name == "rm" and has_flag(args, "rR", "--recursive"):
             self.judge_removal([w for w in args if not w.startswith("-")])
         elif name == "find" and ("-delete" in args or ({"-exec", "-execdir"} & set(args) and "rm" in args)):
-            places = []
-            for word in args:
-                if word.startswith("-"):
-                    break
-                places.append(word)
-            self.judge_removal(places or ["."])
+            self.judge_removal(list(takewhile(lambda w: not w.startswith("-"), args)) or ["."])
         elif name == "git":
             self.judge_git(self.git_command(words)[1])
         elif name == "gh":
@@ -107,9 +106,7 @@ class Judge(vault_guard.Judge):
             forced = has_flag(args, "fd", "--force", "--force-with-lease", "--delete", "--mirror", "--prune")
             if forced or any(re.match(r"[+:]", a) for a in args):
                 self.asked.append(REWRITE)
-        elif git == "reset" and "--hard" in args:
-            self.asked.append(DISCARD)
-        elif git == "clean" and has_flag(args, "f", "--force"):
+        elif (git == "reset" and "--hard" in args) or (git == "clean" and has_flag(args, "f", "--force")):
             self.asked.append(DISCARD)
 
     def judge_gh(self, args):
@@ -121,8 +118,7 @@ class Judge(vault_guard.Judge):
             fields = {"f", "F", "field", "raw-field", "input"} & set(options) and "graphql" not in args
             changes = method.upper() != "GET" if method else fields  # 項目を付けると POST になる
         else:
-            changes = args[:1] == ["repo"] and args[1:2] and args[1] in ("delete", "edit", "archive", "rename")
-            changes = changes or args[:2] in (["gist", "create"], ["release", "create"], ["release", "edit"], ["release", "delete"])
+            changes = " ".join(args[:2]) in GITHUB_CHANGES
         if changes:
             self.asked.append(GITHUB)
 
