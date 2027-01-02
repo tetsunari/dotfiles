@@ -27,6 +27,8 @@ GITHUB_CHANGES = {
     *("gist create", "release create", "release edit", "release delete", "release upload"),
     *("secret set", "secret delete", "variable set", "variable delete", "workflow run"),
 }
+CURL_VALUES = "AbcCdDeEFhHKmoPQrtTuUwxXyYz"  # 値を取る短いオプション
+CURL_SWITCHES = {"silent", "show-error", "fail", "location", "include", "insecure", "compressed", "verbose", "get"}
 REBUILT = {"node_modules", "dist", "coverage", ".next", ".turbo", "__pycache__", ".pytest_cache", ".mypy_cache"}
 # 確認の要る操作と同じコマンドにあってもよい物。読み取りと、場所の準備だけ
 QUIET = vault_guard.READERS | {"", "pushd", "popd", "pwd", "true", "sleep", "date", "basename", "dirname", "mktemp", "mkdir", "touch"}
@@ -59,49 +61,66 @@ def has_flag(words, short, *long):
 
 def read_options(words, takes_value):
     """オプションと値の組。-sXPOST は s と X=POST に分ける。takes_value は、値を取る短いオプションの文字"""
-    found = {}
+    found = []
     for word, following in zip(words, words[1:] + [""]):
         if word.startswith("--"):
             name, equal, value = word[2:].partition("=")
-            found[name] = value if equal else following
+            found.append((name, value if equal else following))
         elif word.startswith("-"):
             for index, letter in enumerate(word[1:], 2):
-                found[letter] = word[index:] or following
+                found.append((letter, word[index:] or following))
                 if letter in takes_value:
                     break
     return found
 
 
 def sends_data(name, words):
-    options = read_options(words, "AbcCdDeEFhHKmoPQrtTuUwxXyYz" if name == "curl" else "OoPeTtwQUaiADIRX")
+    pairs = read_options(words, CURL_VALUES if name == "curl" else "OoPeTtwQUaiADIRX")
+    options = dict(pairs)
     method = options.get("X" if name == "curl" else "method") or options.get("request", "GET")
     if method.upper() not in ("GET", "HEAD"):
         return True
     if name == "wget":
         return any(re.match(r"(post|body)-(data|file)$", o) for o in options)
-    if "G" in options or "get" in options:  # データを URL に付けて読み取る
-        return False
+    if "G" in options or "get" in options:  # 検索の条件を URL に付けて読み取る。ファイルの中身を付けるときは送信
+        return any(re.match(r"d$|data", o) and re.match(r"[^=]*@", value) for o, value in pairs)
     return any(re.match(r"[dFT]$|data|json$|form|upload-file$", o) for o in options)
 
 
 def is_local(words):
     """宛先がすべて、この PC の中か"""
-    urls = [w for w in words if re.match(r"https?://", w) or re.match(r"(localhost|127\.0\.0\.1)[:/]", w)]
+    urls = []
+    for previous, word in zip([""] + words, words):
+        if previous.startswith("--"):
+            is_value = "=" not in previous and previous[2:] not in CURL_SWITCHES
+        else:
+            is_value = re.match(r"-[^%s]*[%s]$" % (CURL_VALUES, CURL_VALUES), previous)
+        if not word.startswith("-") and not is_value:
+            urls.append(word)
     hosts = [urlsplit(u if "://" in u else "http://" + u).hostname for u in urls]
     return bool(hosts) and all(h in LOCAL for h in hosts)
 
 
-def discards(git, args):
+def names_path(args, cwd):
+    """git checkout の引数に、ブランチではなくファイルがあるか"""
+    operands = [a for a in args if not a.startswith("-")]
+    if {"--", "."} & set(args):
+        return True
+    if has_flag(args, "bBt", "--orphan", "--track"):
+        return False
+    return len(operands) > 1 or any(os.path.exists(os.path.join(cwd, a)) for a in operands)
+
+
+def discards(git, args, cwd):
     """コミットしていない変更を捨てる git の操作か"""
     if git == "restore":
         return not has_flag(args, "S", "--staged") or has_flag(args, "W", "--worktree")
     return (
         (git == "reset" and "--hard" in args)
         or (git == "clean" and has_flag(args, "f", "--force"))
-        or (git == "checkout" and (has_flag(args, "f", "--force") or {"--", "."} & set(args)))
+        or (git == "checkout" and (has_flag(args, "f", "--force") or names_path(args, cwd)))
         or (git == "switch" and has_flag(args, "f", "--force", "--discard-changes"))
         or (git == "stash" and args[:1] in (["drop"], ["clear"]))
-        or (git == "worktree" and args[:1] == ["remove"] and has_flag(args, "f", "--force"))
     )
 
 
@@ -113,16 +132,30 @@ def is_temp(path, cwd):
 
 class Judge(vault_guard.Judge):
     mixed = False
+    depth = 0
+
+    def run(self, command):
+        """引用符や $() の中は別のシェルなので、中での移動と変数を外に持ち越さない"""
+        before = self.cwd, dict(self.variables)
+        self.depth += 1
+        super().run(command)
+        self.depth -= 1
+        if self.depth:
+            self.cwd, self.variables = before
 
     def segment(self, words, writes):
         found = len(self.asked)
         if words and words[0] in ("timeout", "nice"):
             words = list(dropwhile(lambda w: re.match(r"-|[\d.]+[smhd]?$", w), words[1:]))
         name, words = self.enter(words)
+        if name in ("pushd", "popd"):
+            self.cwd = "$UNKNOWN"
         self.judge(name, words)
         git = (self.git_command(words)[1] or [""])[0] if name == "git" else ""
         quiet = name in QUIET or git in QUIET_GIT or (git == "branch" and "--show-current" in words)
-        self.mixed |= not quiet and len(self.asked) == found
+        side_effect = any(re.match(r"--(pre|output)(=|$)", w) for w in words)
+        side_effect |= not all(w.isdigit() or w == "/dev/null" or is_temp(w, self.cwd) for w in writes)
+        self.mixed |= (not quiet or side_effect) and len(self.asked) == found
 
     def judge(self, name, words):
         args = words[1:]
@@ -152,21 +185,25 @@ class Judge(vault_guard.Judge):
             forced = has_flag(args, "fd", "--force", "--force-with-lease", "--delete", "--mirror", "--prune")
             if forced or any(re.match(r"[+:]", a) for a in args):
                 self.asked.append(REWRITE)
-        elif discards(git, args) and not is_temp(".", cwd):
+        elif git == "worktree" and args[:1] == ["remove"] and has_flag(args, "f", "--force"):
+            if not all(is_temp(a, cwd) for a in args[1:] if not a.startswith("-")):
+                self.asked.append(DISCARD)
+        elif discards(git, args, cwd) and not is_temp(".", cwd):
             self.asked.append(DISCARD)
 
     def judge_gh(self, args):
         if args and args[0] in ("-R", "--repo"):
             args = args[2:]
         if args[:1] == ["api"]:
-            options = read_options(args[1:], "XfFHpqt")
+            options = dict(read_options(args[1:], "XfFHpqt"))
             method = options.get("X") or options.get("method")
             fields = {"f", "F", "field", "raw-field", "input"} & set(options)
             changes = method.upper() != "GET" if method else fields  # 項目を付けると POST になる
             if "graphql" in args:
-                changes = any(re.search(r"\bmutation\b", a) for a in args)
+                changes = "input" in options or any(re.search(r"\bmutation\b|^query=@", a) for a in args)
         else:
             action = " ".join(args[:2])
+            args = [a.removesuffix("=true") for a in args]
             changes = action in GITHUB_CHANGES or (action == "repo create" and "--public" in args)
             changes = changes or (action == "repo sync" and "--force" in args)
         if changes:
@@ -183,9 +220,12 @@ def decide(data):
     while match := re.search(r"\$\(([^()]*)\)", command):  # $() の中は別のコマンドとして、あとで読む
         inner.append(match.group(1))
         command = command[: match.start()] + "$SUBSTITUTED" + command[match.end() :]
+    command = re.sub(r"\\[()]", " ", command)  # find の条件をまとめる括弧は、コマンドの区切りではない
     judge = Judge(data.get("cwd") or "/")
     judge.variables["TMPDIR"] = tempfile.gettempdir()
-    for part in [command] + inner:
+    judge.run(command)
+    judge.depth = 1
+    for part in inner:
         judge.run(part)
     reasons = " / ".join(dict.fromkeys(judge.asked))
     if not reasons:

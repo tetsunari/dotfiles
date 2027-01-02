@@ -92,7 +92,6 @@ def drop_heredocs(command, runs_body=RUNS_BODY):
 class Judge:
     def __init__(self, cwd):
         self.cwd = cwd
-        self.pushed = []
         self.variables = {"HOME": HOME}
         self.denied = []
         self.asked = []
@@ -142,14 +141,8 @@ class Judge:
             if "$(" in word or "`" in word or (name in SHELLS and index and re.search(r"\s", word)):
                 self.run(word)
         if name in ("cd", "pushd"):
-            if name == "pushd":
-                self.pushed.append(self.cwd)
             target = [w for w in words[1:] if not w.startswith("-")]
             self.cwd = os.path.join(self.cwd, os.path.expanduser(target[0]) if target else HOME)
-            words = []
-        elif name == "popd":
-            if self.pushed and "-n" not in words:
-                self.cwd = self.pushed.pop()
             words = []
         return name, words
 

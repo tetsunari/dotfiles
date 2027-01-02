@@ -8,6 +8,7 @@ SETTINGS="$SCRIPT_DIR/../settings.json"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 REPO="$HOME/project"
+REAL_TMP=$(cd /tmp && pwd -P) # macOS では /private/tmp
 
 judge() { # 期待 cwd コマンド。結果は1行ずつ、並列で出す
   local out code actual=pass
@@ -45,12 +46,12 @@ expect ask "$REPO" 'find . -name "*.ts" -delete'
 expect ask "$REPO" 'find src -type d -exec rm -rf {} +'
 expect ask "$REPO" 'pushd /tmp && popd && rm -rf src'
 expect ask "$REPO" 'rm -rf "$(git rev-parse --show-toplevel)/src"'
-expect pass "$REPO" 'pushd /tmp/a && rm -rf src'
+expect ask "$REPO" 'pushd -n /tmp/a && rm -rf src'
 expect pass "$REPO" 'rm a.txt'
 expect pass "$REPO" 'rm -f a.txt'
-expect pass "$REPO" 'rm -rf /tmp/a /private/tmp/b/c'
+expect pass "$REPO" "rm -rf /tmp/a $REAL_TMP/b/c"
 expect pass "$REPO" 'rm -rf /tmp/a 2>/dev/null'
-expect pass "$REPO" 'S=/private/tmp/x/y; rm -rf $S/h "$S"/i'
+expect pass "$REPO" "S=$REAL_TMP/x/y; rm -rf \$S/h \"\$S\"/i"
 expect pass "$REPO" 'd=$(mktemp -d); rm -rf "$d"'
 expect pass "$REPO" 'd="$(mktemp -d)" && cd "$d" && rm -rf out'
 expect pass /tmp/work 'rm -rf out'
@@ -139,7 +140,19 @@ expect ask "$REPO" 'cd src && rm -rf a && ls'
 expect ask "$REPO" 'rm -rf a; rm -rf b'
 expect ask "$REPO" 'for d in a b; do rm -rf $d; done; echo done'
 
+expect deny "$REPO" 'git push --force && echo done > README.md'
+expect deny "$REPO" 'git push --force; git diff --output=README.md'
+expect deny "$REPO" 'git push --force; rg --pre ./format x'
+expect ask "$REPO" 'git push --force 2>&1 | tail -3'
+expect ask "$REPO" 'git push --force && echo done > /dev/null'
+expect ask "$REPO" 'git push --force && echo done > /tmp/a/log'
+
 # 未コミットの変更を捨てる
+expect ask "$REPO" 'git checkout HEAD src/file.ts'
+expect pass "$REPO" 'git checkout -b feature origin/main'
+expect pass "$REPO" 'git checkout -q main'
+expect ask "$HOME" "cd $SCRIPT_DIR && git checkout test-shell-guard.sh"
+expect ask /tmp/work 'git worktree remove --force ~/project'
 expect ask "$REPO" 'git checkout -- .'
 expect ask "$REPO" 'git checkout .'
 expect ask "$REPO" 'git checkout -f main'
@@ -160,6 +173,10 @@ expect pass "$REPO" 'cd "$(mktemp -d)" && git init -q && git reset --hard'
 expect ask /tmp/work 'git -C ~/project reset --hard'
 
 # GitHub の公開と設定
+expect ask "$REPO" 'gh repo create foo --public=true --source=. --push'
+expect ask "$REPO" 'gh repo sync --force=true'
+expect ask "$REPO" 'gh api graphql --input payload.json'
+expect ask "$REPO" 'gh api graphql -F query=@payload.graphql'
 expect ask "$REPO" 'gh repo create foo --public --source=. --push'
 expect ask "$REPO" 'gh repo sync --force'
 expect ask "$REPO" 'gh secret set TOKEN --body x'
@@ -169,6 +186,8 @@ expect pass "$REPO" 'gh repo create foo --private'
 expect pass "$REPO" 'gh secret list'
 
 # 移動先が分からないときは、一時フォルダの中と読まない
+expect deny "$REPO" "bash -c 'cd /tmp/a' && rm -rf src"
+expect ask "$REPO" 'x="$(cd /tmp/a && pwd)"; rm -rf src'
 expect ask "$REPO" 'ROOT=$(pwd); cd /tmp/w && ls; cd "$ROOT" && rm -rf out'
 expect ask "$REPO" 'cd /tmp/w && ls && cd "$OLDPWD" && rm -rf out'
 expect ask /tmp/work 'cd "$(git rev-parse --show-toplevel)" && rm -rf src'
@@ -196,6 +215,18 @@ expect pass "$REPO" 'rm -rf "${TMPDIR:-/tmp}/foo"'
 # 前置きのコマンドが付いても判定する
 expect ask "$REPO" 'timeout 60 rm -rf src'
 expect ask "$REPO" 'timeout -k 5 60 curl -X POST https://example.com'
+
+expect ask "$REPO" "find . \\( -name '*.md' -o -name '*.txt' \\) -delete"
+expect pass "$REPO" "find . \\( -name '*.md' -o -name '*.txt' \\) -print"
+
+# 送信先と、送る内容
+expect ask "$REPO" 'curl -G --data-urlencode q@data.txt https://example.com'
+expect ask "$REPO" 'curl -G -d @data.txt https://example.com'
+expect ask "$REPO" 'curl -d @a.txt http://localhost:3000 example.com'
+expect ask "$REPO" 'curl -d @a.txt http://localhost:3000 "$URL"'
+expect pass "$REPO" 'curl -G --data-urlencode q=a@example.com https://example.com'
+expect pass "$REPO" 'curl -s --max-time 5 -H "Content-Type: application/json" --data @a.json http://localhost:3000/api.v1'
+expect pass "$REPO" 'curl --silent http://127.0.0.1:8080/x -d a=1 -o out.json'
 
 # 読み取れない書き方でも、確認が出る
 expect ask "$REPO" "rm -rf src '閉じない引用符"
