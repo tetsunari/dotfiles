@@ -308,7 +308,7 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
 
    ```sh
    (
-   set -e
+   set -eo pipefail
    cd ~/.config/claude/lessons
    [ ! -e .git ] || { echo "すでに Git で管理されているので止めた"; exit 1; }
    git init -q -b main
@@ -316,7 +316,7 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
    git remote add origin "$(gh repo view claude-lessons --json sshUrl -q .sshUrl)"
    git fetch -q origin
    git merge -q -s ours --no-commit --allow-unrelated-histories origin/main
-   git ls-tree -r --name-only origin/main | while read -r file; do
+   git -c core.quotePath=false ls-tree -r --name-only origin/main | while read -r file; do
      mkdir -p "$(dirname "$file")"
      if [ -e "$file" ]; then
        { echo; git show "origin/main:$file" | sed '1{/^# /d;}'; } >> "$file"
@@ -331,13 +331,14 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
 3. 同じ見出しの教訓が2つないかを調べる。見出しが出たら、1つにまとめてコミットする
 
    ```sh
+   cd ~/.config/claude/lessons
    command grep -rh --include='*.md' '^### ' . | LC_ALL=C sort | LC_ALL=C uniq -d
    ```
 
 4. [Claude への教訓を揃える](#6-claude-への教訓を揃える)の手順2でフックを入れ、push する
 
    ```sh
-   git push -u origin main
+   git -C ~/.config/claude/lessons push -u origin main
    ```
 
 ## 困ったとき

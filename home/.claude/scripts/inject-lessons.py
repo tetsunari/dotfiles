@@ -268,10 +268,13 @@ def render_index(sections):
 
 def take_pending(session_id):
     """remember-nudge.sh がバックグラウンドで書いた、この会話の判定結果を回収する(読んだら消す)。"""
-    try:
-        for old in STATE_DIR.glob("remember-nudge*.pending"):
+    for old in STATE_DIR.glob("remember-nudge*.pending"):
+        try:
             if time.time() - old.stat().st_mtime > PENDING_MAX_AGE_SEC:
                 old.unlink()
+        except FileNotFoundError:  # 別の会話が先に回収した
+            pass
+    try:
         pending = STATE_DIR / f"remember-nudge.{session_id}.pending"
         if not pending.is_file():
             return ""

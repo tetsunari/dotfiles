@@ -131,8 +131,13 @@ def is_temp(path, cwd):
 
 
 class Judge(vault_guard.Judge):
-    others = 0  # 確認の要らない、読み取り以外の操作の数
     depth = 0
+
+    def __init__(self, cwd, pick=0):
+        super().__init__(cwd, pick)
+        self.variables["TMPDIR"] = tempfile.gettempdir()
+        self.active = set()  # 読み取り以外の操作
+        self.others = set()  # そのうち、確認の要らない物
 
     def run(self, command):
         """引用符や $() の中は別のシェルなので、中での移動と変数を外に持ち越さない"""
@@ -155,7 +160,10 @@ class Judge(vault_guard.Judge):
         quiet = name in QUIET or (name == "git" and vault_guard.reads_git(self.git_command(words)[1]))
         side_effect = any(re.match(r"--(pre|output)(=|$)", w) for w in words)
         side_effect |= not all(w.isdigit() or w == "/dev/null" or is_temp(w, self.cwd) for w in writes)
-        self.others += (not quiet or side_effect) and len(self.asked) == found
+        if not quiet or side_effect or len(self.asked) > found:
+            self.active.add((self.cwd, *words))
+            if len(self.asked) == found:
+                self.others.add((self.cwd, *words))
 
     def judge(self, name, words):
         args = words[1:]
@@ -224,18 +232,22 @@ def decide(data):
         inner.append(match.group(1))
         command = command[: match.start()] + "$SUBSTITUTED" + command[match.end() :]
     command = re.sub(r"\\[()]", " ", command)  # find の条件をまとめる括弧は、コマンドの区切りではない
-    judge = Judge(data.get("cwd") or "/")
-    judge.variables["TMPDIR"] = tempfile.gettempdir()
-    judge.run(command)
-    judge.depth = 1
-    for part in inner:
-        judge.run(part)
-    reasons = list(dict.fromkeys(judge.asked))
+
+    def run(judge):
+        judge.run(command)
+        judge.depth = 1
+        for part in inner:
+            judge.run(part)
+
+    judges = vault_guard.judge_all(Judge, data.get("cwd") or "/", run)
+    reasons = list(dict.fromkeys(reason for judge in judges for reason in judge.asked))
+    # vault-guard.py が確認を出すコマンドも、読み取り以外の操作が2つ以上あれば分けさせる
+    vault = vault_guard.decide(data)
+    if vault and vault[0] == "ask" and len(set().union(*(judge.active for judge in judges))) > 1:
+        return "deny", SPLIT + " / ".join([vault[1], *reasons])
     if not reasons:
-        # vault-guard.py が確認を出すコマンドも、確認の対象そのもの(1つ)のほかに操作があれば分けさせる
-        vault = vault_guard.decide(data)
-        return ("deny", SPLIT + vault[1]) if vault and vault[0] == "ask" and judge.others > 1 else None
-    if judge.others or len(reasons) > 1:
+        return None
+    if any(judge.others for judge in judges if judge.asked) or len(reasons) > 1:
         return "deny", SPLIT + " / ".join(reasons)
     return "ask", f"{reasons[0]}。{WHOLE_COMMAND}"
 

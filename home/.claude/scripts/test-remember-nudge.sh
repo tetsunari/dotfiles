@@ -82,6 +82,10 @@ run_extra_row() {
 }
 run_extra_row "スキルの本文は発言として扱わない" '{"type":"user","isMeta":true,"message":{"content":"スキルの本文。違う、間違いを直す手順を長く書いた文"}}' called
 run_extra_row "完了通知への返事は判定しない" '{"type":"user","message":{"content":"<task-notification>長い通知の文がここに入る。失敗と修正の話</task-notification>"}}' skipped
+run_extra_row "前に空白のある通知は判定しない" '{"type":"user","message":{"content":"\n<task-notification>長い通知の文がここに入る。失敗と修正の話</task-notification>"}}' skipped
+run_extra_row "別の Claude からの報告は判定しない" '{"type":"user","message":{"content":"Another Claude session sent a message: 失敗を直した。修正の内容は次のとおり"}}' skipped
+run_extra_row "サブエージェントの行は発言として扱わない" '{"type":"user","isSidechain":true,"message":{"content":"スキルの本文。違う、間違いを直す手順を長く書いた文"}}' called
+run_extra_row "isMeta の付いた圧縮の要約も判定しない" '{"type":"user","isMeta":true,"isCompactSummary":true,"message":{"content":"これまでの要約。違う、間違い、修正という語を含む長い文"}}' skipped
 run_extra_row "圧縮の要約は判定しない" '{"type":"user","isCompactSummary":true,"message":{"content":"これまでの要約。違う、間違い、修正という語を含む長い文"}}' skipped
 
 echo "--- 通常のターンは判定に回す ---"

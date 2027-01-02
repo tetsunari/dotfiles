@@ -28,7 +28,7 @@ PENDING="$STATE_DIR/remember-nudge.$(printf '%s' "$INPUT" | jq -r '.session_id /
 TURN=$(jq -s '
   . as $all
   | ( [ range(0;length) | select(
-        $all[.].type=="user" and ($all[.].isMeta|not) and (
+        $all[.].type=="user" and ($all[.].isSidechain|not) and (($all[.].isMeta|not) or $all[.].isCompactSummary) and (
           ($all[.].message.content|type)=="string" or
           (($all[.].message.content|type)=="array" and ([$all[.].message.content[] | select(.type=="text")] | length > 0))
         )
@@ -44,7 +44,8 @@ USER_TEXT=$(printf '%s' "$TURN" | jq -r '.user // empty' 2>/dev/null) || exit 0
 ASSISTANT_TEXT=$(printf '%s' "$TURN" | jq -r '.assistant // empty' 2>/dev/null) || exit 0
 
 [[ -z "$USER_TEXT" && -z "$ASSISTANT_TEXT" ]] && exit 0
-[[ "$USER_TEXT" =~ ^\<(task-notification|bash-) ]] && exit 0
+NOT_USER='^[[:space:]]*(<task-notification|<bash-|<agent-message|\[SYSTEM NOTIFICATION|Another Claude session sent a message)'
+[[ "$USER_TEXT" =~ $NOT_USER ]] && exit 0
 
 # 既に/remember提案済みなら判定不要(定型の提案文言のみで判定し、単なる/remember言及と区別する)
 [[ "$ASSISTANT_TEXT" == *"remember で記録"* ]] && exit 0
@@ -116,7 +117,7 @@ nohup bash -c '
     *VAULT*) NOTE="$5" ;;
     *) NOTE="" ;;
   esac
-  [[ -n "$NOTE" ]] && printf "%s" "$NOTE" > "$2"
+  [[ -n "$NOTE" ]] && printf "%s" "$NOTE" > "$2.tmp" && mv "$2.tmp" "$2" # 書きかけを読まれないようにする
   exit 0
 ' _ "$PROMPT_FILE" "$PENDING" "$NUDGE_CLAUDE_BIN" "$LESSON_NOTE" "$VAULT_NOTE" >/dev/null 2>&1 &
 disown 2>/dev/null || true

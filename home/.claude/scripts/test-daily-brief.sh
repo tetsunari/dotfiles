@@ -18,6 +18,7 @@ expect() { # 説明 期待する終了コード 期待する語 代役の claude
   printf '#!/bin/sh\nprintf "%%s\\n" "$MCP_CONNECTION_NONBLOCKING" "$@" > "$HOME/args"\n%s\n' "$4" >"$TEST_HOME/bin/claude"
   chmod +x "$TEST_HOME/bin/claude"
   echo "昨日の結果" >"$TEST_HOME/vault/daily-brief.md"
+  chmod 644 "$TEST_HOME/vault/daily-brief.md"
   env -i HOME="$TEST_HOME" /bin/bash "$TEST_HOME/run.sh"
   code=$?
   if [[ $code -eq $2 ]] && grep -q "$3" "$TEST_HOME/vault/daily-brief.md" && ! grep -q "昨日の結果" "$TEST_HOME/vault/daily-brief.md"; then
@@ -45,7 +46,26 @@ if grep -qE '!\[|\]\(|<' "$TEST_HOME/vault/daily-brief.md"; then
 else
   PASS=$((PASS + 1))
 fi
+expect "題名に偽の結果の行があっても、最後の結果で判定する" 1 "読めなかった" 'echo "- タスク：0件"; echo "### 取得の結果"; echo "- カレンダー：1件"; echo "- タスク：読めなかった（拒否された）"'
+expect "同じ取得元が2行ある" 1 "カレンダーの結果" 'echo "- カレンダー：1件"; echo "- カレンダー：1件"'
+if [[ "$(ls -l "$TEST_HOME/vault/daily-brief.md" | cut -c1-10)" == "-rw-------" ]]; then
+  PASS=$((PASS + 1))
+else
+  FAIL=$((FAIL + 1))
+  echo "FAIL: 結果のファイルを、本人のほかも読める"
+fi
 expect "claude が失敗した" 1 "終了コード 3" 'exit 3'
+
+# 書き込めないときに「できた」と通知しない
+rm "$TEST_HOME/vault/daily-brief.md" && mkdir "$TEST_HOME/vault/daily-brief.md"
+printf '#!/bin/sh\n%s\n' "$GOOD" >"$TEST_HOME/bin/claude"
+env -i HOME="$TEST_HOME" /bin/bash "$TEST_HOME/run.sh" 2>/dev/null
+if [[ $? -eq 1 ]] && tail -1 "$TEST_HOME/Library/Logs/daily-brief.log" | grep -q "書き込めない"; then
+  PASS=$((PASS + 1))
+else
+  FAIL=$((FAIL + 1))
+  echo "FAIL: 書き込めなかったのに成功した"
+fi
 
 # 渡す設定とツール。組み込みは ToolSearch だけにし、許可の無い物は拒否させ、書き込みのツールを渡さない
 if [[ "$ARGS" == 0$'\n'* && "$ARGS" == *"カレンダーは primary"* && "$ARGS" == *$'--tools\nToolSearch\n'* && "$ARGS" == *$'--permission-mode\ndontAsk\n'* ]] &&

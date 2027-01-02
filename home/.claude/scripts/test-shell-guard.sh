@@ -261,6 +261,10 @@ expect pass "$REPO" 'rm -rf node_modules/.cache .next/cache dist/*'
 expect ask "$REPO" 'rm -rf dist/../src'
 
 # Vault の確認(vault-guard.py)も、ほかの操作と分けさせる
+# 規約の無い PC でも同じ結果になるよう、仮のホームで動かす
+REAL_HOME="$HOME"
+export HOME="$WORK/home"
+mkdir -p "$HOME/.claude/rules" && touch "$HOME/.claude/rules/vault.md"
 V="$HOME/vault"
 expect deny "$REPO" "git -C $V/shared push && npm publish"
 expect deny "$REPO" "cd $V/shared && git add -A && git commit -m a && git push"
@@ -269,6 +273,19 @@ expect pass "$REPO" "git -C $V/shared push"
 expect pass "$REPO" "cd $V/shared && git status --short && git push"
 expect pass "$REPO" "(o=\$(mktemp) && if codex exec -C $V \"見て\" < /dev/null > \"\$o.log\" 2>&1 && [ -s \"\$o\" ]; then cat \"\$o\"; else echo x; tail -20 \"\$o.log\"; exit 1; fi)"
 expect ask "$REPO" "git -C $V/shared push --force"
+expect deny "$REPO" "git -C $V/shared push --force-with-lease && git -C $V/work push --force-with-lease"
+expect deny "$REPO" "for d in $V/shared $V/work; do git -C \"\$d\" push; done"
+expect pass "$REPO" "for n in 1 2 3; do sleep 1; done; git -C $V/shared push"
+wait
+export HOME="$REAL_HOME"
+
+# for の変数は、候補を全部試す
+expect ask "$REPO" 'for d in /tmp/a src; do rm -rf "$d"; done'
+expect ask "$REPO" 'for d in src /tmp/a; do rm -rf "$d"; done'
+expect deny "$REPO" 'for d in src /tmp/a; do rm -rf "$d"; npm publish; done'
+expect deny "$REPO" 'for d in /tmp/a src; do rm -rf "$d"; done; npm publish'
+expect pass "$REPO" 'for d in /tmp/a /tmp/b; do rm -rf "$d"; done'
+expect ask "$REPO" $'cat > /tmp/a <<EOF\n$(rm -rf src)\nEOF'
 
 # 読み取れない書き方でも、確認が出る
 expect ask "$REPO" "rm -rf src '閉じない引用符"
