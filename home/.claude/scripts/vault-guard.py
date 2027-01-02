@@ -89,6 +89,7 @@ def drop_heredocs(command):
 class Judge:
     def __init__(self, cwd):
         self.cwd = cwd
+        self.pushed = []
         self.variables = {"HOME": HOME}
         self.denied = []
         self.asked = []
@@ -126,7 +127,8 @@ class Judge:
             found += [resolve(p, cwd) for p in re.findall(r"(?:~|%s)/[^\s\"'`;|&<>()]*" % re.escape(HOME), word)]
         return found
 
-    def segment(self, words, writes):
+    def enter(self, words):
+        """前置きの語と変数の代入を外し、cd の移動と、引用符の中のコマンドを追う"""
         while words and (words[0] in WRAPPERS | KEYWORDS or re.match(r"\w+=", words[0])):
             name, equal, value = words[0].partition("=")
             if equal:
@@ -137,18 +139,29 @@ class Judge:
             if "$(" in word or "`" in word or (name in SHELLS and index and re.search(r"\s", word)):
                 self.run(word)
         if name in ("cd", "pushd"):
+            if name == "pushd":
+                self.pushed.append(self.cwd)
             target = [w for w in words[1:] if not w.startswith("-")]
             self.cwd = os.path.join(self.cwd, os.path.expanduser(target[0]) if target else HOME)
             words = []
+        elif name == "popd" and self.pushed:
+            self.cwd = self.pushed.pop()
+        return name, words
 
-        cwd, rest, git = self.cwd, words[1:], ""
-        if name == "git":
-            while rest and rest[0].startswith("-"):
-                takes_value = rest[0] in ("-C", "-c", "--git-dir", "--work-tree") and len(rest) > 1
-                if rest[0] == "-C" and takes_value:
-                    cwd = os.path.join(cwd, os.path.expanduser(rest[1]))
-                rest = rest[2:] if takes_value else rest[1:]
-            git = rest[0] if rest else ""
+    def git_command(self, words):
+        """git の共通オプションを外し、-C の移動先と、サブコマンド以降の語を返す"""
+        cwd, rest = self.cwd, words[1:]
+        while rest and rest[0].startswith("-"):
+            takes_value = rest[0] in ("-C", "-c", "--git-dir", "--work-tree") and len(rest) > 1
+            if rest[0] == "-C" and takes_value:
+                cwd = os.path.join(cwd, os.path.expanduser(rest[1]))
+            rest = rest[2:] if takes_value else rest[1:]
+        return cwd, rest
+
+    def segment(self, words, writes):
+        name, words = self.enter(words)
+        cwd, rest = self.git_command(words) if name == "git" else (self.cwd, [])
+        git = rest[0] if rest else ""
         here = resolve(".", cwd)
         reads = name in READERS and not any(re.match(r"--(pre|output)(=|$)", w) for w in words)
         sends = not reads and not git and any(os.path.basename(w).lower() in SENDERS for w in words)

@@ -135,6 +135,12 @@
           {
             "type": "command",
             "command": "~/.claude/scripts/ja-writing-gate.sh"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/scripts/shell-guard.py",
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       },

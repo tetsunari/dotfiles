@@ -46,6 +46,9 @@ expect_bash() { # 期待 cwd コマンド
   check "[$2] $3" "$1" "$(decide "$payload")"
 }
 
+# popd で戻ったあとの場所で判定する
+expect_bash deny "$V" 'pushd /tmp && popd && rm -rf work'
+
 # ファイルの編集
 expect_file ask "$V/shared/topics/a.md"
 expect_file ask "$V/Shared/topics/a.md"
