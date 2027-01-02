@@ -46,6 +46,11 @@ expect_bash() { # 期待 cwd コマンド
   check "[$2] $3" "$1" "$(decide "$payload")"
 }
 
+# popd のあとも、pushd の移動先にいる物として止める
+expect_bash deny "$V" 'pushd shared && popd -n && echo x > a.md'
+expect_bash deny "$V" 'pushd shared && popd +1 && echo x > a.md'
+expect_bash deny "$V" 'pushd shared && popd > a.md'
+
 # ファイルの編集
 expect_file ask "$V/shared/topics/a.md"
 expect_file ask "$V/Shared/topics/a.md"
