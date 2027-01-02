@@ -64,7 +64,7 @@ Bashコマンドは必ず画面に表示してください。
 ## 自己改善ループ
 
 - セッション中に受けた修正・フィードバックは Stop hook（`remember-nudge.sh`）が haiku 判定で検知し、`/remember` 提案漏れがあればユーザーに提案する（自動記録ではなく提案ベース）
-- Claude への訂正と教訓は、`/remember` 実行時にユーザー確認の上で `~/.config/claude/lessons/` 配下のカテゴリ別ファイル（`review-behavior.md`・`general.md`・`aws-network.md` 等）へ振り分けて追記する
+- Claude への訂正と教訓は、`/remember` 実行時にユーザー確認の上で `~/.config/claude/lessons/` 配下のカテゴリ別ファイル（`review-behavior.md`・`general.md`・`aws-network.md` 等）へ振り分けて追記する。置き場は非公開の Git リポジトリ `claude-lessons` で、PC の間で揃える（起動時に pull、記録時に push）
 - UserPromptSubmit hook（`inject-lessons.py`）が `~/.config/claude/lessons/` 配下から**プロンプトとの関連度が高いセクションの本文**を**毎プロンプト**自動注入する（セッション冒頭のみではない）。BM25 で見出しに語が当たったものから上位3件・合計4000バイトまでに絞り、`ルール`・`適用`・`対策`・`対処` の行だけを入れる（`背景` は入れない。経緯が要るときは該当ファイルの同じ見出しを Read する）。同じ会話（最後の compact より後）で注入済みのセクションは再注入しない
 - 注入された本文は、該当する作業では必ず遵守すること。関連セクションが検出されなかった場合はファイル名＋見出し数の軽量索引を出す（会話ごとに1回だけ）ので、作業に関係しそうなファイルは自分で Read して本文を確認する
 - 注入は絞り込み済みのため通常は退避されないが、**hook の出力が `persisted-output`（「Output too large (NNKB). Full output saved to: ...」）へ退避された場合は、プレビューで判断を止めず保存先ファイルを Read して全文を確認する。** 退避時はプレビューに載る先頭2KB分しか見えず、残りは一切見えない。読まずに着手すると既存の教訓を見落とす
