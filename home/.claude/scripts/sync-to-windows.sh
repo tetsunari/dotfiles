@@ -47,12 +47,13 @@ fi
 
 # 先に書いた exclude が優先される。wsl-operations.md は Windows 側専用なので、
 # exclude しておくと --delete でも消されない。
-# vault.md は Vault を扱う PC だけに置く（Windows 版では Vault を扱わない）。
+# vault.md と note-intake は Vault を扱う PC だけに置く（Windows 版では Vault を扱わない）。
 # skills/synced/ は claude.ai が端末ごとに配るスキルなので送らない（WSL 側には 2026-11-26 から置かれている）。
 # skills/.trash/ は Claude Code が消したスキルを一時的に置く場所なので送らない。
 rsync "${opts[@]}" \
   --exclude='/rules/wsl-operations.md' \
   --exclude='/rules/vault.md' \
+  --exclude='/skills/note-intake/' \
   --exclude='/skills/synced/' \
   --exclude='/skills/.trash/' \
   --exclude='__pycache__/' \
