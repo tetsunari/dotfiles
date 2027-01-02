@@ -13,6 +13,9 @@
 #    teammate は待機中も running のまま残るので判定に含めない。
 # 2. ユーザーが ! で打ったシェルに Claude が返事しただけ: transcript の最後のユーザーの記録が
 #    <bash-input> / <bash-stdout> になる。
+# 無人実行（daily-brief.sh）は、成否を自分で通知する
+[[ -n "${CLAUDE_UNATTENDED:-}" ]] && exit 0
+
 HOOK_INPUT=""
 [[ -t 0 ]] || HOOK_INPUT=$(cat)
 if [[ "$(jq -r '.hook_event_name // empty' <<<"$HOOK_INPUT" 2>/dev/null)" == "Stop" ]]; then

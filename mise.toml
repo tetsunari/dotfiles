@@ -40,9 +40,12 @@ exclude = [
 "~/.claude/scripts/sync-to-windows.sh" = { variants = [{ os = "linux" }] }
 "~/setup-ahk" = { variants = [{ os = "linux" }] }
 
-# macOS だけで使うもの。無い PC では Vault に保存しない（vault-guard.py と /remember が有無を見る）
+# macOS だけで使うもの。rules/vault.md が無い PC では Vault に保存しない（vault-guard.py と /remember が有無を見る）
 "~/.claude/rules/vault.md" = { variants = [{ os = "macos" }] }
 "~/.claude/skills/note-intake" = { variants = [{ os = "macos" }] }
+"~/.claude/launchd" = { variants = [{ os = "macos" }] }
+"~/.claude/scripts/daily-brief.sh" = { variants = [{ os = "macos" }] }
+"~/.claude/scripts/test-daily-brief.sh" = { variants = [{ os = "macos" }] }
 
 [dotfiles]
 "~/.claude" = { permissions = "0700", depends = ["home"] }

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  毎朝 7:30 に daily-brief.sh を動かす。置いただけでは動かない
+  有効にする: cp ~/.claude/launchd/daily-brief.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/daily-brief.plist
+  今すぐ試す: launchctl kickstart gui/$(id -u)/daily-brief
+  止める: launchctl bootout gui/$(id -u)/daily-brief && rm ~/Library/LaunchAgents/daily-brief.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>daily-brief</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>exec "$HOME/.claude/scripts/daily-brief.sh"</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>7</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+</dict>
+</plist>
