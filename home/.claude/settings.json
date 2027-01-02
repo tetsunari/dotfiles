@@ -137,6 +137,17 @@
             "command": "~/.claude/scripts/ja-writing-gate.sh"
           }
         ]
+      },
+      {
+        "matcher": "^mcp__claude_ai_",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/scripts/connector-guard.sh",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
       }
     ],
     "UserPromptExpansion": [
