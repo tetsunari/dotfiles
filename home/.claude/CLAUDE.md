@@ -33,6 +33,12 @@
 
 ---
 
+## Vault（`~/vault`）
+
+`inbox/`・`work/`・`personal/`・`shared/` は、`rules/vault.md` がある PC だけで読み書きする。無い PC（WSL2・Windows 版）では、頼まれても保存せず、そのことを伝える。WSL2 の `~/vault` にある日記・MTG・レビューは、今までどおり使う。
+
+---
+
 ## Codex の共通指示（`~/.codex/AGENTS.md`）
 
 Codex は `~/.claude/rules` を読まない（AGENTS.md に別ファイルを読み込む仕組みが無い）。
