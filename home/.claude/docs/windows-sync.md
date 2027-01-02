@@ -8,7 +8,7 @@
 `rules/wsl-operations.md` は、Windows 版 claude.exe から WSL を操作する際の知見を書いたもので、Windows 側だけに置く。
 WSL 側では出番が無いため、WSL 側に存在しないのが正常である。
 
-`rules/vault.md` は、Vault（`~/vault`）を読み書きする PC だけに置く。Windows 版では Vault を扱わないため送らない。
+`rules/vault.md` と `skills/note-intake/` は、Vault（`~/vault`）を読み書きする PC だけに置く。Windows 版では Vault を扱わないため送らない。
 
 ## herdr・agent-browser は両側に同期する
 

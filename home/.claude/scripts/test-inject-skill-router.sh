@@ -5,6 +5,8 @@
 set -uo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/inject-skill-router.py"
+# ~/.claude に反映する前のスキルも試せるよう、リポジトリ側を見る
+export SKILL_ROUTER_SKILLS_DIR="$(dirname "$SCRIPT")/../skills"
 pass=0
 fail=0
 
@@ -31,6 +33,17 @@ print(json.dumps({"prompt": sys.stdin.read()}))
   fi
 }
 
+# absent <出てはいけないスキル名> <プロンプト>
+absent() {
+  local out
+  out=$(python3 -c 'import json,sys; print(json.dumps({"prompt": sys.argv[1]}))' "$2" | "$SCRIPT" 2>&1)
+  if printf '%s' "$out" | grep -q "\`$1\`"; then
+    fail=$((fail + 1)); printf "  FAIL (%s が出た) %s\n" "$1" "$2"
+  else
+    pass=$((pass + 1)); printf "  ok   (%s は出ない) %s\n" "$1" "$2"
+  fi
+}
+
 echo "== 発火すべきケース =="
 run diagnosing-bugs        "ビルドがエラーで落ちるんだけど原因を調べて"
 run diagnosing-bugs        "このAPIが遅くなったので調査して"
@@ -42,6 +55,31 @@ run tdd                    "テストコードを追加してほしい"
 run resolving-merge-conflicts "rebase中にコンフリクトが出た"
 run resolving-merge-conflicts "resolve the merge conflict in main.ts"
 run tidying                "このコードが汚いので整理して"
+run tidying                "メモ機能のコードを整理して"
+run tidying                "inbox テーブルのクエリを整理して"
+run tidying                "議事録パーサーをリファクタして整理して"
+run note-intake            "inbox のメモを整理して"
+run note-intake            "たまったメモを片付けて"
+run daily-brief            "今日の予定は？"
+run daily-brief            "本日のタスクを教えて"
+run daily-brief            "今日やるべきこと"
+run daily-brief            "朝の確認して"
+run daily-brief            "朝の確認をお願いします"
+run daily-brief            "今日の予定とタスクを教えて"
+run daily-brief            "今日の予定を教えてください"
+run note-intake            "inboxの中身を整理して"
+absent tidying             "inboxの中身を整理して"
+absent note-intake         "リリースノートを整理して"
+absent daily-brief         "朝の確認画面を作って"
+absent daily-brief         "朝の確認は不要"
+absent tidying             "inbox のメモを整理して"
+absent tidying             "メモ整理して"
+absent note-intake         "メモ機能のコードを整理して"
+absent note-intake         "inbox テーブルのクエリを整理して"
+absent daily-brief         "今日やることは認証まわりのバグ修正"
+absent daily-brief         "今日の予定を表示するコンポーネントを作って"
+absent daily-brief         "今日の予定を踏まえて実装計画を立てて"
+absent daily-brief         "朝の確認スクリプトがエラーで落ちる"
 run task-planner           "新機能の実装計画を立てて"
 run close-the-gap          "たぶんこの仕様のはずだから実装しちゃっていい？"
 run close-the-gap          "この仕様のはず。実装して"

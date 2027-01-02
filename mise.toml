@@ -42,6 +42,7 @@ exclude = [
 
 # macOS だけで使うもの。無い PC では Vault に保存しない（vault-guard.py と /remember が有無を見る）
 "~/.claude/rules/vault.md" = { variants = [{ os = "macos" }] }
+"~/.claude/skills/note-intake" = { variants = [{ os = "macos" }] }
 
 [dotfiles]
 "~/.claude" = { permissions = "0700", depends = ["home"] }
