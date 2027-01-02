@@ -58,32 +58,36 @@ run_case "短い承認は判定しない" "全部残す" "対応した。" "skip
 run_case "短い指示は判定しない" "やる" "完了した。" "skipped"
 run_case "短くても訂正シグナルがあれば判定する" "そこ間違い" "修正した。" "called"
 
+run_case "短くても決定の語があれば判定する" "費用が安いA案にする" "了解した。" "called"
+run_case "短くても調査の依頼なら判定する" "料金を比較して" "比較した。" "called"
+
 echo "--- 通常のターンは判定に回す ---"
 run_case "長い依頼は判定に回す" \
   "hookの挙動を調べて原因を特定し、修正方針をまとめてほしい" "調査して修正した。" "called"
 
 echo "--- 判定結果が pending に書かれる ---"
-STATE=$(mktemp -d "$WORK/state.XXXXXX")
 T=$(make_transcript "hookの挙動を調べて原因を特定し、修正方針をまとめてほしい" "調査して修正した。")
-printf '%s' "{\"transcript_path\":\"$T\",\"stop_hook_active\":false}" \
-  | NUDGE_STATE_DIR="$STATE" NUDGE_CLAUDE_BIN="$STUB" STUB_JUDGMENT="YES" "$HOOK" >/dev/null 2>&1
-for _ in $(seq 1 40); do [[ -f "$STATE/remember-nudge.pending" ]] && break; sleep 0.05; done
-if [[ -f "$STATE/remember-nudge.pending" ]]; then
-  echo "PASS: YES判定で pending が作られる"; PASS=$((PASS+1))
-else
-  echo "FAIL: YES判定でも pending が作られない"; FAIL=$((FAIL+1))
-fi
-
-STATE=$(mktemp -d "$WORK/state.XXXXXX")
-printf '%s' "{\"transcript_path\":\"$T\",\"stop_hook_active\":false}" \
-  | NUDGE_STATE_DIR="$STATE" NUDGE_CLAUDE_BIN="$STUB" STUB_JUDGMENT="NO" "$HOOK" >/dev/null 2>&1
-for _ in $(seq 1 40); do [[ -f "$STATE/stub-calls" ]] && break; sleep 0.05; done
-sleep 0.2
-if [[ ! -f "$STATE/remember-nudge.pending" ]]; then
-  echo "PASS: NO判定では pending を作らない"; PASS=$((PASS+1))
-else
-  echo "FAIL: NO判定なのに pending が作られた"; FAIL=$((FAIL+1))
-fi
+touch "$WORK/vault.md"
+# $1=説明 $2=判定 $3=Vault の規約のパス $4=期待する文の一部(空なら pending を作らない)
+run_judgment() {
+  local state
+  state=$(mktemp -d "$WORK/state.XXXXXX")
+  printf '%s' "{\"transcript_path\":\"$T\",\"stop_hook_active\":false}" \
+    | NUDGE_STATE_DIR="$state" NUDGE_CLAUDE_BIN="$STUB" NUDGE_VAULT_RULES="$3" STUB_JUDGMENT="$2" "$HOOK" >/dev/null 2>&1
+  # 依頼文のファイルは、判定が終わると消える
+  for _ in $(seq 1 40); do [[ -f "$state/stub-calls" ]] && ! compgen -G "$state/nudge-prompt.*" >/dev/null && break; sleep 0.05; done
+  local note=""
+  [[ -f "$state/remember-nudge.pending" ]] && note=$(cat "$state/remember-nudge.pending")
+  if [[ -n "$4" && "$note" == *"$4"* ]] || [[ -z "$4" && -z "$note" ]]; then
+    echo "PASS: $1"; PASS=$((PASS+1))
+  else
+    echo "FAIL: $1 (pending=$note)"; FAIL=$((FAIL+1))
+  fi
+}
+run_judgment "LESSON なら教訓の提案を促す" "LESSON" "$WORK/vault.md" "Claude への教訓"
+run_judgment "VAULT なら Vault への記録を促す" "VAULT" "$WORK/vault.md" "Vault に残す"
+run_judgment "Vault の規約が無い PC では、VAULT でも促さない" "VAULT" "$WORK/none.md" ""
+run_judgment "NO なら促さない" "NO" "$WORK/vault.md" ""
 
 echo "--- Stop hook 自体は即座に返る(非同期化の検証) ---"
 STATE=$(mktemp -d "$WORK/state.XXXXXX")
