@@ -87,6 +87,8 @@ sudo 権限を持つ一般ユーザーとして、Windows Terminal などのタ�
 
 3. WSL2 の手順 2〜5 と 7 を同じように実行する
 
+Claude Code から予定の確認やメモの整理を行う環境は、[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md) の手順で作る。
+
 ## ふだんの使い方
 
 ### 変更を GitHub に上げる
