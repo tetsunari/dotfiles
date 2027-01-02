@@ -5,7 +5,7 @@ Claude Code を窓口にして、予定の確認、メモの整理、記録の�
 - 対象読者：新しい PC にこの環境を作る人、使い方や止まった理由を調べる人（どちらも持ち主本人）
 - 目指す状態：この手順だけで環境を再現でき、操作が止まったときに理由が分かること
 - 対象環境：macOS。Claude Code 2.1.358、Obsidian 1.16.2、gitleaks 8.30.1 で確認（2027-01-02）
-- 元になった変更：#32（コネクタのフック）、#33（Vault）、#34（スキル）
+- 元になった変更：#32（コネクタのフック）、#33（Vault）、#34（スキル）、#35（毎朝の自動実行）
 
 ## できること
 
@@ -172,6 +172,32 @@ dotfiles は公開リポジトリなので、このファイルを入れない�
    chmod 600 ~/.config/claude/daily-brief.md
    ```
 
+### 5. 毎朝の自動実行を有効にする
+
+毎朝 7:30 に朝の確認が動き、結果が `~/vault/daily-brief.md` に上書きされる。
+その時刻に Mac がスリープしていれば、次に起きたときに動く。
+設定ファイルは置くだけでは動かないので、次の手順で登録する。
+
+1. 登録する
+
+   ```sh
+   mkdir -p ~/Library/LaunchAgents
+   cp ~/.claude/launchd/daily-brief.plist ~/Library/LaunchAgents/
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/daily-brief.plist
+   ```
+
+2. 今すぐ動かす。2分ほどで通知が出て、`~/vault/daily-brief.md` に今日の日付の結果が入る
+
+   ```sh
+   launchctl kickstart gui/$(id -u)/daily-brief
+   ```
+
+止めるときは、次を実行する。
+
+```sh
+launchctl bootout gui/$(id -u)/daily-brief && rm ~/Library/LaunchAgents/daily-brief.plist
+```
+
 ## 動作の確認
 
 作り終えたら、次の順に確かめる。
@@ -241,6 +267,7 @@ Claude はこの行がある間、仕事の記録を保存しない。
 |---|---|
 | 朝の確認が「読めなかった」になる | `/mcp` で接続が切れていないか。`~/.config/claude/daily-brief.md` に取得元が書いてあるか |
 | 「フックが失敗した」と出て操作が止まる | 動作の確認の手順1で、どのテストが落ちるか |
+| 毎朝の結果が更新されない | `~/Library/Logs/daily-brief.log` の最後の行 |
 | push が止まる | 出たメッセージ。`leaks found` なら、鍵やトークンを消してコミットを作り直す |
 | この PC では保存できないと言われる | `~/.claude/rules/vault.md` があるか。macOS だけに配られるため、WSL2 には無い |
 
