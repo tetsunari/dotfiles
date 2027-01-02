@@ -36,7 +36,7 @@
 ## Codex の共通指示（`~/.codex/AGENTS.md`）
 
 Codex は `~/.claude/rules` を読まない（AGENTS.md に別ファイルを読み込む仕組みが無い）。
-レビュー役に要る部分だけを `~/.codex/AGENTS.md` に本文で書いてある。
+事前相談・レビュー役に要る部分だけを `~/.codex/AGENTS.md` に本文で書いてある。
 次の rules を直したら、`~/.codex/AGENTS.md` の対応する節も直す。
 
 | rules | `~/.codex/AGENTS.md` の節 |
