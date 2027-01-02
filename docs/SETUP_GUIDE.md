@@ -234,7 +234,7 @@ Claude Code を起動すると裏で取り込まれ、「覚えて」で記録�
 | `shared/` への書き込みと push | 確認画面が出る | `vault-guard.py` |
 | `shared/` を Bash で書き換える操作、Vault のフォルダごとの削除 | 止まる | `vault-guard.py` |
 | 一時フォルダの外をまとめて消す操作（`node_modules` など、作り直せる物を除く） | 確認画面が出る | `shell-guard.py` |
-| Git の強制 push、GitHub のブランチの削除、未コミットの変更を捨てる操作 | 確認画面が出る | `shell-guard.py` |
+| Git の強制 push、`git push` でのブランチの削除、未コミットの変更を捨てる操作 | 確認画面が出る | `shell-guard.py` |
 | `gh` でのリポジトリの公開と設定の変更、gist とリリースの公開 | 確認画面が出る | `shell-guard.py` |
 | `curl` と `wget` での外部への送信（この PC の中への送信を除く） | 確認画面が出る | `shell-guard.py` |
 | 鍵やトークンを含む記録の push | 止まる | Git の pre-push（gitleaks） |

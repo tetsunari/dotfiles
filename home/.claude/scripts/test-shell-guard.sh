@@ -228,6 +228,38 @@ expect pass "$REPO" 'curl -G --data-urlencode q=a@example.com https://example.co
 expect pass "$REPO" 'curl -s --max-time 5 -H "Content-Type: application/json" --data @a.json http://localhost:3000/api.v1'
 expect pass "$REPO" 'curl --silent http://127.0.0.1:8080/x -d a=1 -o out.json'
 
+# 種類の違う確認は、1回で済ませずに分けさせる
+expect deny "$REPO" 'git push --force && curl -d @a https://example.com'
+expect ask "$REPO" 'git reset --hard && git clean -fd'
+
+expect ask "$REPO" 'curl -d @a http://localhost:3000 --url https://example.com'
+expect ask "$REPO" 'curl -d @a --url=https://example.com'
+expect pass "$REPO" 'curl -d @a --url http://localhost:3000'
+expect pass "$REPO" "curl -s --fail-with-body http://localhost:8080/api -d '{}'"
+
+expect ask "$REPO" 'gh api graphql --field=query=@request.graphql'
+expect ask "$REPO" 'gh api graphql -f query="$(cat request.graphql)"'
+expect pass "$REPO" 'gh release create --help'
+expect pass "$REPO" 'gh repo deploy-key list'
+expect ask "$REPO" 'gh repo deploy-key add key.pub'
+
+expect ask "$REPO" "git checkout 'src/*.ts'"
+expect ask "$REPO" 'git rm -rf src'
+expect pass "$REPO" 'git rm -r --cached -f src'
+expect ask "$REPO" 'git -C /tmp/w stash clear'
+
+# コメントは、コマンドとして読まない
+expect ask "$REPO" $'# Discard local changes\ngit reset --hard'
+expect ask "$REPO" $'# Don\'t keep local edits\ngit reset --hard\n# Don\'t remove untracked files'
+expect pass "$REPO" "rm -rf /tmp/a/b # don't need src"
+expect ask "$REPO" 'echo "a # b" && rm -rf src'
+expect pass "$REPO" 'git log --grep "#12" # git push --force'
+
+expect pass "$REPO" 'pushd /tmp/w && rm -rf out && popd'
+expect ask "$REPO" 'pushd /tmp/w && popd && rm -rf out'
+expect pass "$REPO" 'rm -rf node_modules/.cache .next/cache dist/*'
+expect ask "$REPO" 'rm -rf dist/../src'
+
 # 読み取れない書き方でも、確認が出る
 expect ask "$REPO" "rm -rf src '閉じない引用符"
 wait

@@ -23,7 +23,7 @@ spec.loader.exec_module(vault_guard)
 
 TEMP = {os.path.realpath(p).lower() for p in ("/tmp", "/var/tmp", tempfile.gettempdir())}
 GITHUB_CHANGES = {
-    *("repo delete", "repo edit", "repo archive", "repo rename", "repo deploy-key"),
+    *("repo delete", "repo edit", "repo archive", "repo rename", "repo deploy-key add", "repo deploy-key delete"),
     *("gist create", "release create", "release edit", "release delete", "release upload"),
     *("secret set", "secret delete", "variable set", "variable delete", "workflow run"),
 }
@@ -91,10 +91,11 @@ def is_local(words):
     """宛先がすべて、この PC の中か"""
     urls = []
     for previous, word in zip([""] + words, words):
-        if previous.startswith("--"):
-            is_value = "=" not in previous and previous[2:] not in CURL_SWITCHES
+        if previous.startswith("--"):  # 知らないオプションの次でも、URL なら宛先として見る
+            is_value = not re.search(r"=|^--url$", previous) and previous[2:] not in CURL_SWITCHES and "://" not in word
         else:
             is_value = re.match(r"-[^%s]*[%s]$" % (CURL_VALUES, CURL_VALUES), previous)
+        word = word.removeprefix("--url=")
         if not word.startswith("-") and not is_value:
             urls.append(word)
     hosts = [urlsplit(u if "://" in u else "http://" + u).hostname for u in urls]
@@ -108,7 +109,7 @@ def names_path(args, cwd):
         return True
     if has_flag(args, "bBt", "--orphan", "--track"):
         return False
-    return len(operands) > 1 or any(os.path.exists(os.path.join(cwd, a)) for a in operands)
+    return len(operands) > 1 or any(re.search(r"[*?\[]", a) or os.path.exists(os.path.join(cwd, a)) for a in operands)
 
 
 def discards(git, args, cwd):
@@ -118,6 +119,7 @@ def discards(git, args, cwd):
     return (
         (git == "reset" and "--hard" in args)
         or (git == "clean" and has_flag(args, "f", "--force"))
+        or (git == "rm" and has_flag(args, "f", "--force") and "--cached" not in args)
         or (git == "checkout" and (has_flag(args, "f", "--force") or names_path(args, cwd)))
         or (git == "switch" and has_flag(args, "f", "--force", "--discard-changes"))
         or (git == "stash" and args[:1] in (["drop"], ["clear"]))
@@ -147,8 +149,9 @@ class Judge(vault_guard.Judge):
         found = len(self.asked)
         if words and words[0] in ("timeout", "nice"):
             words = list(dropwhile(lambda w: re.match(r"-|[\d.]+[smhd]?$", w), words[1:]))
+        stays = any(re.match(r"[-+]", w) for w in words[1:])
         name, words = self.enter(words)
-        if name in ("pushd", "popd"):
+        if name == "popd" or (name == "pushd" and stays):
             self.cwd = "$UNKNOWN"
         self.judge(name, words)
         git = (self.git_command(words)[1] or [""])[0] if name == "git" else ""
@@ -174,7 +177,7 @@ class Judge(vault_guard.Judge):
             self.asked.append(SEND)
 
     def judge_removal(self, targets):
-        if not all(os.path.basename(t.rstrip("/")) in REBUILT or is_temp(t, self.cwd) for t in targets):
+        if not all(REBUILT & set(os.path.normpath(t).split("/")) or is_temp(t, self.cwd) for t in targets):
             self.asked.append(REMOVE)
 
     def judge_git(self, cwd, words):
@@ -188,32 +191,39 @@ class Judge(vault_guard.Judge):
         elif git == "worktree" and args[:1] == ["remove"] and has_flag(args, "f", "--force"):
             if not all(is_temp(a, cwd) for a in args[1:] if not a.startswith("-")):
                 self.asked.append(DISCARD)
-        elif discards(git, args, cwd) and not is_temp(".", cwd):
+        elif discards(git, args, cwd) and (git == "stash" or not is_temp(".", cwd)):  # stash は worktree の間で共有される
             self.asked.append(DISCARD)
 
     def judge_gh(self, args):
         if args and args[0] in ("-R", "--repo"):
             args = args[2:]
+        if "--help" in args:
+            return
         if args[:1] == ["api"]:
             options = dict(read_options(args[1:], "XfFHpqt"))
             method = options.get("X") or options.get("method")
             fields = {"f", "F", "field", "raw-field", "input"} & set(options)
             changes = method.upper() != "GET" if method else fields  # 項目を付けると POST になる
             if "graphql" in args:
-                changes = "input" in options or any(re.search(r"\bmutation\b|^query=@", a) for a in args)
+                changes = "input" in options or any(re.search(r"\bmutation\b|(^|=)query=(@|\$SUBSTITUTED)", a) for a in args)
         else:
             action = " ".join(args[:2])
             args = [a.removesuffix("=true") for a in args]
-            changes = action in GITHUB_CHANGES or (action == "repo create" and "--public" in args)
+            changes = {action, " ".join(args[:3])} & GITHUB_CHANGES or (action == "repo create" and "--public" in args)
             changes = changes or (action == "repo sync" and "--force" in args)
         if changes:
             self.asked.append(GITHUB)
 
 
+def drop_unexecuted(match):
+    """コメントと、一重引用符の中の $() と ` は実行されない"""
+    text = match.group(0)
+    return text if text[0] == '"' else "" if text[0] == "#" else re.sub(r"`|\$\(", "", text)
+
+
 def decide(data):
     command = vault_guard.drop_heredocs(data["tool_input"]["command"].replace("\\\n", " "), RUNS_BODY)
-    # 一重引用符の中の $() と ` は実行されない
-    command = re.sub(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", lambda m: m.group(0) if m.group(0)[0] == '"' else re.sub(r"`|\$\(", "", m.group(0)), command)
+    command = re.sub(r"(?m)\"(?:\\.|[^\"\\])*\"|'[^']*'|(?:^|(?<=\s))#[^\n]*", drop_unexecuted, command)
     command = re.sub(r'"?\$\(mktemp(?: -d| -t [\w.-]+| /tmp/[\w.-]+)*\)"?', "/tmp/mktemp", command).replace("${TMPDIR:-/tmp}", "/tmp")
     command = re.sub(r"(?<=\s)\d(?=[<>])", "", command)  # 2>/dev/null の 2 を、消す対象と読まない
     inner = []
@@ -227,10 +237,12 @@ def decide(data):
     judge.depth = 1
     for part in inner:
         judge.run(part)
-    reasons = " / ".join(dict.fromkeys(judge.asked))
+    reasons = list(dict.fromkeys(judge.asked))
     if not reasons:
         return None
-    return ("deny", SPLIT + reasons) if judge.mixed else ("ask", f"{reasons}。{WHOLE_COMMAND}")
+    if judge.mixed or len(reasons) > 1:
+        return "deny", SPLIT + " / ".join(reasons)
+    return "ask", f"{reasons[0]}。{WHOLE_COMMAND}"
 
 
 def main():
