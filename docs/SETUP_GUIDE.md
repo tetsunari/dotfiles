@@ -185,6 +185,31 @@ dotfiles は公開リポジトリなので、このファイルを入れない�
 launchctl bootout gui/$(id -u)/daily-brief && rm ~/Library/LaunchAgents/daily-brief.plist
 ```
 
+### 6. Claude への教訓を揃える
+
+Claude に直させたことは `~/.config/claude/lessons/` に溜まり、関係する物が次の会話で自動で読み込まれる。
+非公開の `claude-lessons` で、PC の間の中身を揃える。
+Claude Code を起動すると裏で取り込まれ、「覚えて」で記録すると送られる。
+
+1. 教訓を取得する。すでにこの PC に教訓があるなら、この手順の代わりに [教訓がある PC を加える](#教訓がある-pc-を加える)を行う
+
+   ```sh
+   gh repo clone claude-lessons ~/.config/claude/lessons
+   ```
+
+2. 鍵やトークンを見つけたら push を止めるフックを入れる
+
+   ```sh
+   cat > ~/.config/claude/lessons/.git/hooks/pre-push <<'EOF'
+   #!/bin/sh
+   # 鍵やトークンが混ざった push を止める。平文のパスワードは見つけられない
+   PATH="$PATH:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin"
+   command -v gitleaks >/dev/null || { echo "[lessons] gitleaks が無いので push を止めた" >&2; exit 1; }
+   exec gitleaks git --redact --no-banner >&2
+   EOF
+   chmod +x ~/.config/claude/lessons/.git/hooks/pre-push
+   ```
+
 ## 動作の確認
 
 作り終えたら、次の順に確かめる。
@@ -240,6 +265,50 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
 
 `MCP_CONNECTION_NONBLOCKING=0` を外さない。外すと、コネクタの接続を待たずに始まり、ツール名が出ないことがある。
 
+### 教訓がある PC を加える
+
+その PC の教訓と、GitHub の教訓を合わせる。
+
+> [!CAUTION]
+> **push した内容は、あとで消しても履歴に残る。始める前に教訓を読み、顧客から預かって外へ出せない情報があれば消す。**
+
+1. 控えを取る
+
+   ```sh
+   cp -R ~/.config/claude/lessons ~/lessons-backup
+   ```
+
+2. その PC の教訓をコミットし、GitHub の教訓を取り込む
+
+   ```sh
+   cd ~/.config/claude/lessons
+   git init -q -b main
+   git add -A && git commit -qm "この PC の教訓を入れる"
+   git remote add origin "$(gh repo view claude-lessons --json sshUrl -q .sshUrl)"
+   git fetch -q origin
+   git merge -q -s ours --no-commit --allow-unrelated-histories origin/main
+   git ls-tree --name-only origin/main | while read -r file; do
+     if [ -e "$file" ]; then
+       { echo; git show "origin/main:$file" | sed '1{/^# /d;}'; } >> "$file"
+     else
+       git show "origin/main:$file" > "$file"
+     fi
+   done
+   git add -A && git commit -qm "GitHub の教訓と合わせる"
+   ```
+
+3. 件数が、その PC と GitHub の合計になったことを確かめる
+
+   ```sh
+   command grep -h '^### ' *.md | wc -l
+   ```
+
+4. [Claude への教訓を揃える](#6-claude-への教訓を揃える)の手順2でフックを入れ、push する
+
+   ```sh
+   git push -u origin main
+   ```
+
 ## 困ったとき
 
 よくある症状と、確かめる物を挙げる。
@@ -266,3 +335,4 @@ Windows からマウントしている既存の Vault は、これまでどお�
 
 2. [ほかの PC の変更を取り込む](../README.md#ほかの-pc-の変更を取り込む)手順で反映する
 3. [朝の確認で読む物を決める](#4-朝の確認で読む物を決める)手順と、[動作の確認](#動作の確認)の手順1、2を行う
+4. [教訓がある PC を加える](#教訓がある-pc-を加える)手順で、WSL2 の教訓と合わせる

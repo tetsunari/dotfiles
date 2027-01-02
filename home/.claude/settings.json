@@ -181,6 +181,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^(startup|resume)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git -C ~/.config/claude/lessons pull -q --ff-only >/dev/null 2>&1 || true",
+            "async": true
+          }
+        ]
       }
     ]
   },
