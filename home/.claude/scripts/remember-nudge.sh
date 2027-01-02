@@ -8,7 +8,6 @@ set -euo pipefail
 export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
 
 STATE_DIR="${NUDGE_STATE_DIR:-$HOME/.claude/state}"
-PENDING="$STATE_DIR/remember-nudge.pending"
 # 判定コマンド。テストからスタブに差し替えられるようにする(test-remember-nudge.sh)
 NUDGE_CLAUDE_BIN="${NUDGE_CLAUDE_BIN:-claude}"
 # 無い PC では Vault に保存しないので、提案もしない
@@ -20,6 +19,8 @@ VAULT_RULES="${NUDGE_VAULT_RULES:-$HOME/.claude/rules/vault.md}"
 INPUT=$(cat)
 TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty')
 STOP_ACTIVE=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // "false"')
+# 並べて動かしている別の会話に届かないよう、会話ごとに分ける
+PENDING="$STATE_DIR/remember-nudge.$(printf '%s' "$INPUT" | jq -r '.session_id // "none"').pending"
 
 [[ "$STOP_ACTIVE" == "true" ]] && exit 0
 [[ -z "$TRANSCRIPT" || ! -f "$TRANSCRIPT" ]] && exit 0
@@ -27,11 +28,13 @@ STOP_ACTIVE=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // "false"')
 TURN=$(jq -s '
   . as $all
   | ( [ range(0;length) | select(
-        $all[.].type=="user" and (
+        $all[.].type=="user" and ($all[.].isMeta|not) and (
           ($all[.].message.content|type)=="string" or
           (($all[.].message.content|type)=="array" and ([$all[.].message.content[] | select(.type=="text")] | length > 0))
         )
       ) ] | last ) as $ui
+  # 完了通知、! で打ったシェル、圧縮の要約は、ユーザーの発言ではない
+  | if $all[$ui].isCompactSummary then error("summary") else . end
   | ($all[$ui].message.content | if type=="string" then . else ([.[] | select(.type=="text").text]|join("\n")) end) as $user_text
   | ( [ $all[($ui+1):][] | select(.type=="assistant") | .message.content[]? | select(.type=="text") | .text ] | join("\n") ) as $assistant_text
   | {user: $user_text, assistant: $assistant_text}
@@ -41,6 +44,7 @@ USER_TEXT=$(printf '%s' "$TURN" | jq -r '.user // empty' 2>/dev/null) || exit 0
 ASSISTANT_TEXT=$(printf '%s' "$TURN" | jq -r '.assistant // empty' 2>/dev/null) || exit 0
 
 [[ -z "$USER_TEXT" && -z "$ASSISTANT_TEXT" ]] && exit 0
+[[ "$USER_TEXT" =~ ^\<(task-notification|bash-) ]] && exit 0
 
 # 既に/remember提案済みなら判定不要(定型の提案文言のみで判定し、単なる/remember言及と区別する)
 [[ "$ASSISTANT_TEXT" == *"remember で記録"* ]] && exit 0
@@ -63,7 +67,7 @@ if (( ${#USER_TEXT} < 20 )) && ! [[ "$USER_TEXT" =~ 違|間違|誤|ミス|ダメ
 fi
 
 PROMPT=$(cat <<EOF
-以下はユーザー発言とClaude応答のペアです。LESSON・VAULT・NO のどれか一語だけで答えてください。迷ったら NO。
+以下はユーザー発言とClaude応答のペアです。LESSON・VAULT・NO のどれか一語だけで答えてください。迷ったら NO。LESSON と VAULT の両方に当てはまるなら LESSON。
 
 LESSON: 次のどれかに当てはまり、応答で記録も提案もされていない。
 - ユーザーが、Claude の間違いや進め方を直した、または不満を述べた
@@ -101,11 +105,9 @@ VAULT_NOTE="直前のやり取りに、Vault に残す決定か調査の結論�
 nohup bash -c '
   trap "rm -f \"$1\"" EXIT
   export CLAUDE_REMEMBER_NUDGE_ACTIVE=1
-  # macOSには標準でtimeoutが無いため、gtimeout(coreutils)→タイムアウト無しの順にフォールバックする
-  if command -v timeout >/dev/null 2>&1; then T="timeout 20s"
-  elif command -v gtimeout >/dev/null 2>&1; then T="gtimeout 20s"
-  else T=""; fi
-  J=$($T "$3" -p "$(cat "$1")" --model haiku --output-format text \
+  # macOS には timeout コマンドが無いので、perl の alarm で20秒たったら止める
+  # --no-session-persistence が無いと、発言の本文入りの会話記録が判定のたびに残る
+  J=$(perl -e "alarm 20; exec @ARGV" "$3" -p "$(cat "$1")" --model haiku --output-format text --no-session-persistence \
     --setting-sources "" --strict-mcp-config \
     --system-prompt "あなたは分類器です。与えられた指示に厳密に従い、LESSON・VAULT・NO のどれか一語のみを出力してください。他の文章・説明・提案は一切書かないでください。" \
     2>/dev/null) || exit 0

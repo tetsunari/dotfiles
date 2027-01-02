@@ -260,6 +260,16 @@ expect ask "$REPO" 'pushd /tmp/w && popd && rm -rf out'
 expect pass "$REPO" 'rm -rf node_modules/.cache .next/cache dist/*'
 expect ask "$REPO" 'rm -rf dist/../src'
 
+# Vault の確認(vault-guard.py)も、ほかの操作と分けさせる
+V="$HOME/vault"
+expect deny "$REPO" "git -C $V/shared push && npm publish"
+expect deny "$REPO" "cd $V/shared && git add -A && git commit -m a && git push"
+expect deny "$REPO" "git push --force && git -C $V/shared push"
+expect pass "$REPO" "git -C $V/shared push"
+expect pass "$REPO" "cd $V/shared && git status --short && git push"
+expect pass "$REPO" "(o=\$(mktemp) && if codex exec -C $V \"見て\" < /dev/null > \"\$o.log\" 2>&1 && [ -s \"\$o\" ]; then cat \"\$o\"; else echo x; tail -20 \"\$o.log\"; exit 1; fi)"
+expect ask "$REPO" "git -C $V/shared push --force"
+
 # 読み取れない書き方でも、確認が出る
 expect ask "$REPO" "rm -rf src '閉じない引用符"
 wait

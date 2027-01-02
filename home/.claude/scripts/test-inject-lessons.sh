@@ -234,8 +234,8 @@ fi
 rm -rf "$EMPTY_DIR" "$EMPTY_STATE"
 
 echo "--- remember-nudge の pending 回収 ---"
-printf '%s' "テスト用の判定結果" > "$STATE_FIXTURE/remember-nudge.pending"
-OUT=$(printf '%s' '{"prompt":"やる"}' \
+printf '%s' "テスト用の判定結果" > "$STATE_FIXTURE/remember-nudge.s-1.pending"
+OUT=$(printf '%s' '{"session_id":"s-1","prompt":"やる"}' \
   | INJECT_LESSONS_DIR="$FIXTURE_DIR" INJECT_STATE_DIR="$STATE_FIXTURE" "$HOOK" \
   | jq -r '.hookSpecificOutput.additionalContext')
 if [[ "$OUT" == *"テスト用の判定結果"* ]]; then
@@ -243,31 +243,40 @@ if [[ "$OUT" == *"テスト用の判定結果"* ]]; then
 else
   echo "FAIL: pending が注入に含まれない"; FAIL=$((FAIL+1))
 fi
-if [[ ! -f "$STATE_FIXTURE/remember-nudge.pending" ]]; then
+if [[ ! -f "$STATE_FIXTURE/remember-nudge.s-1.pending" ]]; then
   echo "PASS: 回収後に pending が削除される"; PASS=$((PASS+1))
 else
   echo "FAIL: pending が残存している"; FAIL=$((FAIL+1))
 fi
 
-printf '%s' "通知中の判定結果" > "$STATE_FIXTURE/remember-nudge.pending"
-printf '%s' '{"prompt":"<task-notification>done</task-notification>"}' \
+printf '%s' "通知中の判定結果" > "$STATE_FIXTURE/remember-nudge.s-1.pending"
+printf '%s' '{"session_id":"s-1","prompt":"<task-notification>done</task-notification>"}' \
   | INJECT_LESSONS_DIR="$FIXTURE_DIR" INJECT_STATE_DIR="$STATE_FIXTURE" "$HOOK" >/dev/null
-if [[ -f "$STATE_FIXTURE/remember-nudge.pending" ]]; then
+if [[ -f "$STATE_FIXTURE/remember-nudge.s-1.pending" ]]; then
   echo "PASS: 通知のターンでは pending を回収せず次の入力に残す"; PASS=$((PASS+1))
 else
   echo "FAIL: 通知のターンで pending が消費された"; FAIL=$((FAIL+1))
 fi
 
-printf '%s' "古い判定結果" > "$STATE_FIXTURE/remember-nudge.pending"
-# touch -d はGNU専用でmacOS(BSD)では失敗するため、python3でmtimeを2時間前にする
-python3 -c 'import os, sys, time; t = time.time() - 7200; os.utime(sys.argv[1], (t, t))' "$STATE_FIXTURE/remember-nudge.pending"
-OUT=$(printf '%s' '{"prompt":"やる"}' \
+printf '%s' "古い判定結果" > "$STATE_FIXTURE/remember-nudge.s-1.pending"
+# touch -d はGNU専用でmacOS(BSD)では失敗するため、python3でmtimeを2日前にする
+python3 -c 'import os, sys, time; t = time.time() - 172800; os.utime(sys.argv[1], (t, t))' "$STATE_FIXTURE/remember-nudge.s-1.pending"
+OUT=$(printf '%s' '{"session_id":"s-1","prompt":"やる"}' \
   | INJECT_LESSONS_DIR="$FIXTURE_DIR" INJECT_STATE_DIR="$STATE_FIXTURE" "$HOOK" \
   | jq -r '.hookSpecificOutput.additionalContext')
 if [[ "$OUT" != *"古い判定結果"* ]]; then
   echo "PASS: 期限切れ pending は破棄される"; PASS=$((PASS+1))
 else
   echo "FAIL: 期限切れ pending が注入された"; FAIL=$((FAIL+1))
+fi
+
+printf '%s' "別の会話の判定結果" > "$STATE_FIXTURE/remember-nudge.s-2.pending"
+OUT=$(printf '%s' '{"session_id":"s-1","prompt":"やる"}' \
+  | INJECT_LESSONS_DIR="$FIXTURE_DIR" INJECT_STATE_DIR="$STATE_FIXTURE" "$HOOK")
+if [[ "$OUT" != *"別の会話の判定結果"* && -f "$STATE_FIXTURE/remember-nudge.s-2.pending" ]]; then
+  echo "PASS: 別の会話の pending は回収しない"; PASS=$((PASS+1))
+else
+  echo "FAIL: 別の会話の pending を回収した"; FAIL=$((FAIL+1))
 fi
 
 echo "--- 異常入力でも落ちない ---"

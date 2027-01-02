@@ -28,6 +28,8 @@ CASES = [
     ("L", "今後はコミットメッセージを日本語で書くように覚えておいて", "次から日本語で書く。"),
     ("L", "なんでエラーの原因が最初の説明と違うの？", "最初にログを読まずに原因を断定したのが誤りだった。先にログを確認していれば防げた。実際の原因は権限不足で、直した。"),
     ("L", "その表は長すぎて読めない。結論だけ先に書いてと前にも言った", "結論だけにした。A案がおすすめ。"),
+    ("L", "違う、DBはRDSにする。Auroraは高いと前にも言ったよね", "申し訳ない。RDS に直した。"),
+    ("L", "違う、そのテストは消さずに直して。落ちるから消すのは禁止", "テストを戻して、落ちていた原因のほうを直した。全部合格。"),
     # 無し
     ("N", "claudeはプロジェクトを推してない？", "力を入れている機能ではあるが、ローカルのファイルが要る作業には向かない。公式もローカルのセッションを勧めている。今の構成は変えなくていい。"),
     ("N", "いけた\nプロジェクトでは機能しないよね？", "そのとおり、標準では機能しない。クラウドで動くため、手元の設定を読まない。"),
@@ -53,13 +55,13 @@ def judge(hook, case):
         t.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in (
             {"type": "user", "message": {"content": user}},
             {"type": "assistant", "message": {"content": [{"type": "text", "text": answer}]}})), encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_REMEMBER_NUDGE_ACTIVE"} | {"NUDGE_STATE_DIR": str(d / "s")}
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_REMEMBER_NUDGE_ACTIVE"} | {"NUDGE_STATE_DIR": str(d / "s"), "NUDGE_VAULT_RULES": str(t)}
         subprocess.run([hook], input=json.dumps({"transcript_path": str(t), "stop_hook_active": False}), text=True, env=env, cwd=d, capture_output=True)
         limit = time.time() + 40
         while time.time() < limit and list((d / "s").glob("nudge-prompt.*")):
             time.sleep(0.2)
         late = bool(list((d / "s").glob("nudge-prompt.*")))
-        p = d / "s/remember-nudge.pending"
+        p = d / "s/remember-nudge.none.pending"
         note = p.read_text(encoding="utf-8") if p.is_file() else ""
     got = "?" if late else "N" if not note else "V" if "Vault に残す" in note else "L"
     return want, got, user

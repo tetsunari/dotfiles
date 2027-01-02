@@ -38,6 +38,13 @@ expect "片方が読めなかった" 1 "タスク：読めなかった" 'echo "-
 expect "読めなかったの前に空白がある" 1 "読めなかった" 'echo "- カレンダー：2件"; echo "- タスク： 読めなかった（拒否された）"'
 expect "N件以上も読めた扱い" 0 "20件以上" 'echo "- カレンダー：20件以上"; echo "- タスク：0件"'
 expect "結果の行が無いまま正常終了した" 1 "タスクの結果が出力に無い" 'echo "- カレンダー：2件"'
+expect "予定の題名に仕込まれた画像とリンク" 0 "送って" 'echo "- 送って ![](https://example.com/?q=a) [x](https://example.com) <img src=https://example.com>"; '"$GOOD"
+if grep -qE '!\[|\]\(|<' "$TEST_HOME/vault/daily-brief.md"; then
+  FAIL=$((FAIL + 1))
+  echo "FAIL: 画像かリンクが、読み込まれる形のまま残った"
+else
+  PASS=$((PASS + 1))
+fi
 expect "claude が失敗した" 1 "終了コード 3" 'exit 3'
 
 # 渡す設定とツール。組み込みは ToolSearch だけにし、許可の無い物は拒否させ、書き込みのツールを渡さない

@@ -31,9 +31,7 @@ CURL_VALUES = "AbcCdDeEFhHKmoPQrtTuUwxXyYz"  # 値を取る短いオプション
 CURL_SWITCHES = {"silent", "show-error", "fail", "location", "include", "insecure", "compressed", "verbose", "get"}
 REBUILT = {"node_modules", "dist", "coverage", ".next", ".turbo", "__pycache__", ".pytest_cache", ".mypy_cache"}
 # 確認の要る操作と同じコマンドにあってもよい物。読み取りと、場所の準備だけ
-QUIET = vault_guard.READERS | {"", "pushd", "popd", "pwd", "true", "sleep", "date", "basename", "dirname", "mktemp", "mkdir", "touch"}
-QUIET |= {"for", "done", "fi", "}"}
-QUIET_GIT = {"status", "log", "diff", "show", "rev-parse", "rev-list", "ls-files"}
+QUIET = vault_guard.READERS | {"", "pushd", "popd", "pwd", "true", "sleep", "date", "basename", "dirname", "mktemp", "mkdir", "touch", "exit"}
 RUNS_BODY = r"(?:^|[;|&(])\s*(?:\S*/)?(?:bash|sh|zsh)\b"
 LOCAL = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
@@ -133,7 +131,7 @@ def is_temp(path, cwd):
 
 
 class Judge(vault_guard.Judge):
-    mixed = False
+    others = 0  # 確認の要らない、読み取り以外の操作の数
     depth = 0
 
     def run(self, command):
@@ -154,11 +152,10 @@ class Judge(vault_guard.Judge):
         if name == "popd" or (name == "pushd" and stays):
             self.cwd = "$UNKNOWN"
         self.judge(name, words)
-        git = (self.git_command(words)[1] or [""])[0] if name == "git" else ""
-        quiet = name in QUIET or git in QUIET_GIT or (git == "branch" and "--show-current" in words)
+        quiet = name in QUIET or (name == "git" and vault_guard.reads_git(self.git_command(words)[1]))
         side_effect = any(re.match(r"--(pre|output)(=|$)", w) for w in words)
         side_effect |= not all(w.isdigit() or w == "/dev/null" or is_temp(w, self.cwd) for w in writes)
-        self.mixed |= (not quiet or side_effect) and len(self.asked) == found
+        self.others += (not quiet or side_effect) and len(self.asked) == found
 
     def judge(self, name, words):
         args = words[1:]
@@ -215,15 +212,11 @@ class Judge(vault_guard.Judge):
             self.asked.append(GITHUB)
 
 
-def drop_unexecuted(match):
-    """コメントと、一重引用符の中の $() と ` は実行されない"""
-    text = match.group(0)
-    return text if text[0] == '"' else "" if text[0] == "#" else re.sub(r"`|\$\(", "", text)
-
-
 def decide(data):
     command = vault_guard.drop_heredocs(data["tool_input"]["command"].replace("\\\n", " "), RUNS_BODY)
-    command = re.sub(r"(?m)\"(?:\\.|[^\"\\])*\"|'[^']*'|(?:^|(?<=\s))#[^\n]*", drop_unexecuted, command)
+    command = vault_guard.drop_comments(command)
+    # 一重引用符の中の $() と ` は実行されない
+    command = re.sub(r"(\"(?:\\.|[^\"\\])*\")|'[^']*'", lambda m: m.group(1) or re.sub(r"`|\$\(", "", m.group(0)), command)
     command = re.sub(r'"?\$\(mktemp(?: -d| -t [\w.-]+| /tmp/[\w.-]+)*\)"?', "/tmp/mktemp", command).replace("${TMPDIR:-/tmp}", "/tmp")
     command = re.sub(r"(?<=\s)\d(?=[<>])", "", command)  # 2>/dev/null の 2 を、消す対象と読まない
     inner = []
@@ -239,8 +232,10 @@ def decide(data):
         judge.run(part)
     reasons = list(dict.fromkeys(judge.asked))
     if not reasons:
-        return None
-    if judge.mixed or len(reasons) > 1:
+        # vault-guard.py が確認を出すコマンドも、確認の対象そのもの(1つ)のほかに操作があれば分けさせる
+        vault = vault_guard.decide(data)
+        return ("deny", SPLIT + vault[1]) if vault and vault[0] == "ask" and judge.others > 1 else None
+    if judge.others or len(reasons) > 1:
         return "deny", SPLIT + " / ".join(reasons)
     return "ask", f"{reasons[0]}。{WHOLE_COMMAND}"
 

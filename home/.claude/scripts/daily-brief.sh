@@ -3,6 +3,7 @@
 # Claude に渡すのは読み取りのツールだけ。ファイルへの書き込みは、このスクリプトが行う
 # 有効にする手順は launchd/daily-brief.plist に書いてある
 set -uo pipefail
+umask 077
 export PATH=/opt/homebrew/bin:/usr/bin:/bin
 
 CONFIG="$HOME/.config/claude/daily-brief.md"
@@ -39,6 +40,7 @@ RESULT=$(MCP_CONNECTION_NONBLOCKING=0 CLAUDE_REMEMBER_NUDGE_ACTIVE=1 CLAUDE_UNAT
 for source in カレンダー タスク; do
   grep -q "^- ${source}：" <<<"$RESULT" || fail "${source}の結果が出力に無い"
 done
-printf '%s\n' "$RESULT" >"$OUTPUT"
+# 予定の題名は外の人も書ける。Obsidian が開いただけで外へ読みに行く書き方（画像、HTML）と、リンクを崩す
+sed -e 's/!\[/! [/g' -e 's/](/] (/g' -e 's/</＜/g' <<<"$RESULT" >"$OUTPUT"
 [[ $(grep -cE '^- (カレンダー|タスク)：[0-9]+件' <<<"$RESULT") -eq 2 ]] || finish 1 "読めなかった取得元がある"
 finish 0 "できた"

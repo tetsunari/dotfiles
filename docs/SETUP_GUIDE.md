@@ -70,7 +70,7 @@ Claude が作るのは下書きまでで、送信は人が行う。
 GitHub から記録を取得し、push 前の検査を入れる。
 フックは Git で運ばれないため、PC ごとに作る。
 
-1. フォルダを作り、記録を取得する
+1. フォルダを作り、記録を取得する。仕事か私用の記録を置けない PC では、`vault-work` か `vault-personal` の行と、次の手順のその名前を外す
 
    ```sh
    mkdir -p ~/vault/inbox ~/vault/.obsidian
@@ -245,7 +245,7 @@ Enter を続けて押すと通るので、内容を読んでから答える。
 
 `shell-guard.py` は、うっかりを防ぐための物で、すべての送信と削除は見つけられない。
 スクリプトの中の操作や、`scp` などの表に無い道具は、Claude Code の auto モードの判定に任せている。
-確認の要る操作がほかの操作と同じコマンドに入っているときは、確認を出さずに止め、Claude に分けて実行させる。
+確認の要る操作がほかの操作と同じコマンドに入っているときは、`shared/` への push も含めて、確認を出さずに止め、Claude に分けて実行させる。
 
 `vault-guard.py` は、`shared/` を読むだけの Bash も止めることがある。
 止められたら、Claude に別の書き方を探させず、必要な操作を自分で `!` を付けて実行する。
@@ -304,16 +304,20 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
    cp -R ~/.config/claude/lessons ~/lessons-backup
    ```
 
-2. その PC の教訓をコミットし、GitHub の教訓を取り込む
+2. その PC の教訓をコミットし、GitHub の教訓を取り込む。途中で失敗したら、やり直す前に手順1の控えから戻す。続けて実行すると、GitHub の教訓が二重に入る
 
    ```sh
+   (
+   set -e
    cd ~/.config/claude/lessons
+   [ ! -e .git ] || { echo "すでに Git で管理されているので止めた"; exit 1; }
    git init -q -b main
    git add -A && git commit -qm "この PC の教訓を入れる"
    git remote add origin "$(gh repo view claude-lessons --json sshUrl -q .sshUrl)"
    git fetch -q origin
    git merge -q -s ours --no-commit --allow-unrelated-histories origin/main
-   git ls-tree --name-only origin/main | while read -r file; do
+   git ls-tree -r --name-only origin/main | while read -r file; do
+     mkdir -p "$(dirname "$file")"
      if [ -e "$file" ]; then
        { echo; git show "origin/main:$file" | sed '1{/^# /d;}'; } >> "$file"
      else
@@ -321,12 +325,13 @@ cd "$(mktemp -d)" && MCP_CONNECTION_NONBLOCKING=0 claude -p "OK とだけ返し�
      fi
    done
    git add -A && git commit -qm "GitHub の教訓と合わせる"
+   )
    ```
 
-3. 件数が、その PC と GitHub の合計になったことを確かめる
+3. 同じ見出しの教訓が2つないかを調べる。見出しが出たら、1つにまとめてコミットする
 
    ```sh
-   command grep -h '^### ' *.md | wc -l
+   command grep -rh --include='*.md' '^### ' . | LC_ALL=C sort | LC_ALL=C uniq -d
    ```
 
 4. [Claude への教訓を揃える](#6-claude-への教訓を揃える)の手順2でフックを入れ、push する

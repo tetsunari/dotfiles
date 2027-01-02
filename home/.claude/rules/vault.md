@@ -37,14 +37,14 @@ Claude への訂正と教訓は `~/.config/claude/lessons/`、勉強のノート
 3. 書く内容と場所を見せ、承認を得てから書く
    - 仕事：`work/records/<年>/YYYY-MM-DD_件名.md` に書き、`work/topics/` の同じテーマのページに1行と、記録への相対リンクを足す。`work/` に無ければ、`shared/` にあっても `work/` に作る
    - 私用：`personal/records/<年>/YYYY-MM-DD_件名.md` に書くだけ
-   - 判断基準：`principles/` に書く。`work/` では、元の記録への相対リンクを付ける
+   - 判断基準：仕事は `work/`、私用は `personal/`、どの PC でも使う物は `shared/` の `principles/` に書く。`work/` では、元の記録への相対リンクを付ける
 4. コミットして push する
 
 `shared/` では次も守る。
 
-- 書く前に pull し、失敗したら書かない
+- 書く前に pull し、失敗したら書かない。GitHub と食い違ったときの取り込みは、ユーザーに頼む
 - 社外秘と私事は、内容を問わず書かない。ほかの場所へのリンクも書かない
-- 変更は Edit と Write だけで行う。git は `git -C ~/vault/shared <サブコマンド>` を1つずつ実行する
+- 変更は Edit と Write だけで行う。git は `git -C ~/vault/shared <サブコマンド>` を1つずつ実行する。ページの削除と改名は、ユーザーに頼む
 
 ## 書式
 

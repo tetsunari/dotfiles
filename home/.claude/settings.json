@@ -193,8 +193,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "git -C ~/.config/claude/lessons pull -q --ff-only >/dev/null 2>&1 || true",
+            "command": "GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -oBatchMode=yes' git -C ~/.config/claude/lessons pull -q --ff-only >/dev/null 2>&1 || true",
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "[ -z \"$(git -C ~/.config/claude/lessons log --oneline '@{u}..' 2>/dev/null)\" ] || echo '[lessons] この PC の教訓に、GitHub へ送っていない物がある。送るまで、ほかの PC の教訓も取り込めない。ユーザーに伝え、送るかを聞く'",
+            "timeout": 5
           }
         ]
       }

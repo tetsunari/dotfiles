@@ -142,7 +142,36 @@ expect_bash deny /tmp 'git -C ~/vault/personal config core.hooksPath /dev/null'
 expect_bash deny "$V/work" 'rm .git/hooks/pre-push'
 expect_bash deny /tmp 'git -c core.hooksPath=/dev/null -C ~/vault/personal push'
 
+# 読むだけの書き方は止めない
+expect_bash pass /tmp 'for d in ~/vault/work ~/vault/shared; do git -C "$d" status --short; done'
+expect_bash pass "$V" 'for d in work personal shared; do git -C $d log -1; done'
+expect_bash pass "$V" $'# shared を読む\nrg summary: shared'
+expect_bash pass /tmp 'cd ~/vault/shared && git status 2>&1 | head -5'
+expect_bash pass /tmp 'git -C ~/vault/shared fetch -q && git -C ~/vault/shared rev-parse --abbrev-ref HEAD'
+expect_bash pass /tmp 'git -C ~/vault/shared branch --show-current; git -C ~/vault/shared remote -v'
+expect_bash pass /tmp 'gh pr create --title a --body "~/vault/shared の説明を足す"'
+expect_bash pass /tmp 'stat ~/vault/shared/a.md; [[ -d ~/vault/shared ]]'
+expect_bash deny /tmp 'for d in ~/vault/shared ~/vault/work; do rm "$d/a.md"; done'
+expect_bash deny /tmp 'for r in shared work; do touch ~/vault/$r/a.md; done'
+expect_bash deny "$V/work" 'for r in shared work; do touch ~/vault/$r/a.md; done'
+expect_bash deny "$V/work" 'for r in shared/topics work; do touch ~/vault/$r/a.md; done'
+expect_bash deny /tmp 'for d in ~/vault/work ~/vault/personal; do rm -rf "$d"; done'
+expect_bash deny /tmp 'git -C ~/vault/shared branch -D main'
+expect_bash deny /tmp 'git -C ~/vault/shared remote set-url origin x'
+expect_bash deny /tmp 'echo "a # b" > ~/vault/shared/a.md'
+
+# プログラムの中で組み立てたパス
+expect_bash deny /tmp "python3 - <<'X'
+from pathlib import Path
+(Path.home() / \"vault\" / \"shared\" / \"a.md\").write_text('x')
+X"
+expect_bash deny /tmp "python3 -c \"import os; open(os.path.join(os.environ['HOME'], 'vault/shared/a.md'), 'w')\""
+expect_bash deny /tmp "node -e \"fs.writeFileSync(os.homedir() + '/vault/shared/a.md', 'x')\""
+expect_bash pass /tmp "python3 -c \"print('vault', 'work')\""
+
 # agy と codex
+expect_bash ask /tmp $'codex exec -s read-only "$(command cat <<\'EOF\'\n- ~/vault/shared の置き方を相談したい。git push はしない\nEOF\n)" < /dev/null'
+expect_bash pass /tmp $'codex exec -s read-only "$(command cat <<\'EOF\'\nvault-guard.py を見て\nEOF\n)" < /dev/null'
 expect_bash ask /tmp 'codex exec -s read-only -C ~/vault "見て"'
 expect_bash ask "$V/work" 'agy --model x -p "見て"'
 expect_bash ask /tmp 'cd ~/vault && codex'
@@ -182,6 +211,14 @@ expect_bash deny /tmp 'git -C ~/vault/shared push'
 expect_bash pass /tmp 'rg a ~/vault/work'
 expect_bash pass "$V" 'echo x > MTG/a.md'
 touch "$TEST_HOME/.claude/rules/vault.md"
+
+# Vault が別の場所へのリンクでも判定する
+LINKED="$TEST_HOME/linked"
+mkdir -p "$LINKED/.claude/rules" "$LINKED/documents/shared"
+touch "$LINKED/.claude/rules/vault.md"
+ln -s "$LINKED/documents" "$LINKED/vault"
+TEST_HOME="$LINKED" expect_bash deny /tmp 'echo x > ~/vault/shared/a.md'
+TEST_HOME="$LINKED" expect_bash ask /tmp 'git -C ~/vault/shared push'
 
 # 対象外のツールと、解釈できない入力
 check "Read" pass "$(decide '{"tool_name":"Read","tool_input":{"file_path":"/tmp/a"}}')"
