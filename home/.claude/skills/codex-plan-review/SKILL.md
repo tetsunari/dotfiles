@@ -110,4 +110,4 @@ codex exec -s read-only --skip-git-repo-check -C "<リポジトリルート>" \
 
 Codex は会社アカウントで学習オプトアウト済みのため、業務内容の送信は可
 （`rules/trinity-development.md` の機密情報保護を参照）。
-ただし API キー・パスワード・秘密鍵・接続情報は計画から除いてから送る。
+ただし API キー・パスワード・秘密鍵・接続情報・個人情報は計画から除いてから送る。
