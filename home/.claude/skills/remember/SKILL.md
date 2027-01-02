@@ -1,6 +1,6 @@
 ---
 name: remember
-description: 指摘・フィードバック・学習内容を構造化してルールファイルに追記する。「覚えて」「記録して」「/remember」で起動。Claudeが自発的に提案する場合もある。
+description: 指摘・フィードバック・学習内容を構造化してルールファイルに追記する。業務や私生活の記録・判断基準は Vault に保存する。「覚えて」「記録して」「/remember」で起動。Claudeが自発的に提案する場合もある。
 allowed-tools: Read, Write, Edit
 ---
 
@@ -9,6 +9,7 @@ allowed-tools: Read, Write, Edit
 ## 目的
 
 会話中の指摘・フィードバックを構造化し、将来のセッションで同じミスをしないよう記録する。
+業務や私生活の記録・判断基準・調べたことは、Vault（`~/vault`）に振り分ける。
 
 ## 引数
 
@@ -18,6 +19,15 @@ allowed-tools: Read, Write, Edit
 ```
 
 ## 実行手順
+
+### 0. Claude への指摘か、ユーザーの記録か
+
+| 対象 | 進み方 |
+|---|---|
+| Claude への訂正・失敗の教訓・開発のルール | 手順1へ進む |
+| 業務や私生活の記録・判断基準・調べたこと | `~/.claude/rules/vault.md` を Read し、その「書く」に従って保存して終わる |
+
+`~/.claude/rules/vault.md` が無い PC では、下の行の対象を Vault にも lessons にも保存せず、そのことを伝える。
 
 ### 1. 置き場の大分類判断
 
